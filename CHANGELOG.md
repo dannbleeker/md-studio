@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Security advisories.** `cross-spawn` 7.1.1 (GHSA-ghv9-86vm-4v8m,
+  GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, via `@stryker-mutator/core`),
+  `minimatch` 11.0.10 (GHSA-3924-r96c-gp9w) and `dompurify` 3.5.0
+  (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j, via `@milkdown/components`) are
+  forced with `pnpm.overrides`. `pnpm audit` is clean. Drop the overrides once
+  Stryker and Milkdown require the patched versions themselves.
+
 - **Dependencies.** Dependabot #99, minus `marked`: `docx` 9.16.1, `mermaid`
   12.4.0, Biome 2.6.9, `@types/node` 26.6.11, `knip` 6.48.0 and `vite` 8.4.0.
   `marked` stays at 18.1.3: 18.3.0 and 18.4.0 still drop an ordered list's
