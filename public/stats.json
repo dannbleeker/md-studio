@@ -44,7 +44,7 @@
     "lines": 84.96,
     "statements": 83.18,
     "functions": 75.39,
-    "branches": 79.09
+    "branches": 79.11
   },
   "bundle": {
     "eagerGzipBytes": 488605,
@@ -215,7 +215,7 @@
     "words": 27591
   },
   "git": {
-    "commits": 227,
+    "commits": 229,
     "firstCommit": "2026-10-02",
     "lastCommit": "2026-12-06",
     "activeDays": 27
