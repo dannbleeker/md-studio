@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Dependencies.** Dependabot #99, minus `marked`: `docx` 9.16.1, `mermaid`
+  12.4.0, Biome 2.6.9, `@types/node` 26.6.11, `knip` 6.48.0 and `vite` 8.4.0.
+  `marked` stays at 18.1.3: 18.3.0 and 18.4.0 still drop an ordered list's
+  start number (`docx.test.ts` fails), so the Dependabot `ignore` now covers
+  `>= 18.2.0, < 19` instead of only 18.2.x. Lift it once a release keeps the
+  start number.
+
 - **Security advisories.** `glob` 11.1.0 (GHSA-3g3m-2fjr-6pw4, via
   `vite-plugin-pwa` > `workbox-build`) and `minimatch` 10.2.6
   (GHSA-g3hv-75wg-m249, via `@stryker-mutator/core`) are forced to `glob`
