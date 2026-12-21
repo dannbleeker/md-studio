@@ -41,7 +41,7 @@
     "@codemirror/view": "^6.44.2",
     "@lezer/common": "1.5.7",
     "@lezer/highlight": "^1.2.5",
-    "@milkdown/kit": "^7.23.0",
+    "@milkdown/kit": "^7.25.0",
     "codemirror": "^6.0.2",
     "docx": "^9.16.2",
     "entities": "^9.0.0",
