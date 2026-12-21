@@ -1,10 +1,10 @@
 diff --git a/lib/index.js b/lib/index.js
-index a3ad082c8dee919a34c4d977fe80df065d59def0..f842a144ac4f7597482d6b26e620dcf05b5a991a 100644
+index 73a90dde4d93cf11e3e49cfe26ecec7bf6bdcd45..54919fd0a9adb128142b96206b86bc7ee96feb16 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -192,6 +192,34 @@ var SerializerStackElement = class SerializerStackElement extends StackElement {
- //#endregion
- //#region src/serializer/state.ts
+@@ -413,6 +413,34 @@ var SerializerStackElement = class SerializerStackElement extends StackElement {
+ };
+ // src/serializer/state.ts
  var isFragment = (x) => Object.prototype.hasOwnProperty.call(x, "size");
 +// md-studio patch: the stock merge rebuilt the sibling array with `concat` for
 +// every child (and again, in full, for every merge), which is quadratic in the
@@ -34,10 +34,10 @@ index a3ad082c8dee919a34c4d977fe80df065d59def0..f842a144ac4f7597482d6b26e620dcf0
 +	}
 +	list.push(child);
 +};
- var SerializerState = class extends Stack {
+ var isEmptyMark = (element) => !element.value && !element.children?.some((child) => child.type !== "text" || child.value);
+ var SerializerState = class SerializerState extends Stack {
  	#openMarks;
- 	static {
-@@ -249,22 +277,10 @@ var SerializerState = class extends Stack {
+@@ -506,22 +534,10 @@ var SerializerState = class SerializerState extends Stack {
  		this.#maybeMergeChildren = (node) => {
  			const { children } = node;
  			if (!children) return node;

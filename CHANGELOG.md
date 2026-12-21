@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **Milkdown 7.26.1** (Dependabot #103, which went red), with the
+  `@milkdown/transformer` patch re-created for it and the lockfile regenerated
+  with pnpm 10.28.0, so there is one copy of `prosemirror-view` and
+  `prosemirror-transform` again (two copies were the type errors).
+
+- **An edited `[TODO]` line keeps its brackets.** Remark escapes every `[` in
+  text, so a paragraph edited in the visual pane came back as `\[TODO] call`.
+  Milkdown 7.23 skipped the escape when emphasis followed in the paragraph, and
+  7.25 made it consistent. `domain/bracketEscapes.ts` finds the escapes that can
+  go without changing meaning: not in code, not before `(`, `[` or `:`, not a
+  label any definition names, not a footnote, not a task marker at the start of
+  a list item. keepSourceStyle drops them only in blocks the serializer wrote,
+  and keeps each block's change only if Milkdown parses it the same.
+
+- **Serializing stays linear with Milkdown 7.25 and later.** Its
+  `remarkMarker` re-parses every paragraph and heading that holds emphasis to
+  prove the user's marker (`_` or `*`) is kept, and micromark resolves one
+  paragraph's emphasis in more than linear time, so `serializerScaling.test.ts`
+  failed (3.4 against 3). `editor/boundedMarkerCheck.ts` keeps the check for
+  ordinary blocks and skips it past 200 marks, where remark's own handler writes
+  the block, which also keeps the user's marker. `mdast-util-to-markdown` is a
+  direct dependency now, for that handler.
+
 - **Dependencies.** Dependabot #104 and #105, folded into one change because
   their lockfiles conflicted after #106 merged: `@codemirror/lang-markdown`
   6.5.3, `@codemirror/view` 6.44.3 and Playwright 1.66.1. Milkdown (#103) is
