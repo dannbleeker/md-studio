@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Dependencies.** Dependabot #104 and #105, folded into one change because
+  their lockfiles conflicted after #106 merged: `@codemirror/lang-markdown`
+  6.5.3, `@codemirror/view` 6.44.3 and Playwright 1.66.1. Milkdown (#103) is
+  left out: from 7.25.0 the serializer escapes a paragraph that opens with
+  `[TODO]` as `\[TODO]`, which `embedNode.test.ts` pins, so it waits for a
+  decision.
+
 - **Security advisories.** `cross-spawn` 7.1.1 (GHSA-ghv9-86vm-4v8m,
   GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, via `@stryker-mutator/core`),
   `minimatch` 11.0.10 (GHSA-3924-r96c-gp9w) and `dompurify` 3.5.0
