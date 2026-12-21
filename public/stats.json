@@ -36,15 +36,15 @@
   "tests": {
     "files": 120,
     "total": 1514,
-    "passed": 1513,
-    "failed": 1,
+    "passed": 1512,
+    "failed": 2,
     "e2eSpecs": 17
   },
   "coverage": {
     "lines": 84.96,
     "statements": 83.19,
     "functions": 75.44,
-    "branches": 79.11
+    "branches": 79.09
   },
   "bundle": {
     "eagerGzipBytes": 489115,
@@ -216,7 +216,7 @@
     "words": 27591
   },
   "git": {
-    "commits": 239,
+    "commits": 240,
     "firstCommit": "2026-10-02",
     "lastCommit": "2026-12-21",
     "activeDays": 32
