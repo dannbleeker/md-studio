@@ -31,6 +31,7 @@ import { registerFlush, registerPrepareForPrint } from '@/store/flush';
 import { showToast } from '@/store/ui';
 import { registerViewPart } from '@/store/viewState';
 import { applyFull, applyIncremental } from './applyMarkdown';
+import { boundedMarkerCheck } from './boundedMarkerCheck';
 import { clickSelection } from './clickSelection';
 import { editors, isHidden, restoreScroll, visualHeadings } from './editorRegistry';
 import { configureEmbedStringify, embeds, remarkEmbeds } from './embedNode';
@@ -112,6 +113,7 @@ export function VisualPane({ onAdapter }: Props) {
             imageTitleFix,
             remarkEmbeds,
             remarkMath,
+            boundedMarkerCheck,
           ]);
           configureEmbedStringify(ctx);
           ctx.update(nodeViewCtx, (views) => {

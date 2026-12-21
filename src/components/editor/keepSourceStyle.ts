@@ -1,5 +1,6 @@
 import { parserCtx, serializerCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
+import { dropBackslashes, safeBracketUnescapes } from '@/domain/bracketEscapes';
 import { preserveUnchangedBlocks, splitBlocks } from '@/domain/preserveBlocks';
 import {
   hasReferenceDefinition,
@@ -49,22 +50,49 @@ export function keepSourceStyle(ctx: Ctx, oldMd: string, newMd: string): string 
       }
       return hit;
     };
+    // Remark escapes every `[` in text, so an edited `[TODO] call` would come
+    // back as `\[TODO] call`. Each block the serializer wrote (never one the
+    // user's own text was kept for) loses the escapes `safeBracketUnescapes`
+    // allows, and keeps the change only if Milkdown reads it as the same block.
+    const dropSafeEscapes = (md: string): string => {
+      const cuts = safeBracketUnescapes(md, oldMd);
+      if (cuts.length === 0) return md;
+      let out = '';
+      let from = 0;
+      let next = 0;
+      for (const block of splitBlocks(md)) {
+        const mine: number[] = [];
+        while (next < cuts.length && (cuts[next] ?? 0) < block.end) {
+          const at = cuts[next++] ?? 0;
+          if (at >= block.start) mine.push(at - block.start);
+        }
+        if (mine.length === 0) continue;
+        const text = md.slice(block.start, block.end);
+        if (oldMd.includes(text)) continue;
+        const plain = dropBackslashes(text, mine);
+        if (norm(plain) !== norm(text)) continue;
+        out += md.slice(from, block.start) + plain;
+        from = block.end;
+      }
+      return from === 0 ? md : out + md.slice(from);
+    };
+
     const result = preserveUnchangedBlocks(body, newMd, splitBlocks, norm);
     const check = result.check;
     // Definitions go back where they stood, beside a block that was kept.
     const merged = definitions ? placeDefinitions(result.text, placed, result.kept) : result.text;
-    if (merged === newMd || !check) return newMd;
+    if (merged === newMd || !check) return dropSafeEscapes(newMd);
     // Link reference definitions apply document-wide, so with any present
     // only a full comparison proves the merge (newMd is the serializer's
     // own output, hence already canonical). Otherwise context is local:
     // comparing the rewritten region with a neighbour on each side is
     // enough, and costs a few ms instead of a full re-parse.
     if (hasReferenceDefinition(oldMd) || hasReferenceDefinition(newMd)) {
-      return canonical(merged) === newMd.trim() ? merged : newMd;
+      return dropSafeEscapes(canonical(merged) === newMd.trim() ? merged : newMd);
     }
     const region = merged.slice(check.text.start, check.text.end);
     const expected = newMd.slice(check.newMd.start, check.newMd.end);
-    return canonical(region) === canonical(expected) ? merged : newMd;
+    return dropSafeEscapes(canonical(region) === canonical(expected) ? merged : newMd);
   } catch {
     return newMd;
   }

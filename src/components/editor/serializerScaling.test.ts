@@ -10,6 +10,7 @@ import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
 import type { Node } from '@milkdown/kit/prose/model';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { boundedMarkerCheck } from './boundedMarkerCheck';
 import { configureEmbedStringify, embeds, remarkEmbeds } from './embedNode';
 import { frontMatter, remarkFrontMatter } from './frontMatter';
 import { imageTitleFix } from './imageTitleFix';
@@ -36,6 +37,7 @@ beforeEach(async () => {
         remarkFrontMatter,
         imageTitleFix,
         remarkEmbeds,
+        boundedMarkerCheck,
       ]);
       configureEmbedStringify(ctx);
     })

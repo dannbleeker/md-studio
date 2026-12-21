@@ -734,7 +734,9 @@ describe('documents without tokens serialize as they did without this plugin', (
       'text ~260 ms. `p.json`QQ\n',
     ])
       expect(serialize(parse(md)), md).toBe(reference(md));
-    expect(serialize(parse('[TODO] **c** end\n'))).toBe('[TODO] **c** end\n');
+    // Remark escapes the bracket (Milkdown 7.25 and later do it every time); the plugin must
+    // not change that. keepSourceStyle drops the escape where it is safe (keepSourceStyle.test.ts).
+    expect(serialize(parse('[TODO] **c** end\n'))).toBe(reference('[TODO] **c** end\n'));
   });
 
   it('writes every punctuation and inline combination like the reference', () => {
