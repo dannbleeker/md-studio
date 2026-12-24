@@ -151,7 +151,9 @@ export async function markdownToPdf({
     if (safeWidth(font, word, size) <= width) return [word];
     const pieces = [];
     let piece = '';
-    for (const ch of word) {
+    // Without the characters that are dropped anyway: they add no width, so a piece holding
+    // thousands of them would be measured again for each one.
+    for (const ch of encodableText(font, word)) {
       if (piece && safeWidth(font, piece + ch, size) > width) {
         pieces.push(piece);
         piece = '';
@@ -552,10 +554,12 @@ export async function markdownToPdf({
   // Everything inside a quote is drawn, one bar deeper per nested quote.
   // `left` is where the quote's column starts: the margin, or a list item's text.
   function blockquote(token, depth = 0, left = M.left) {
-    const x = left + 12 + depth * 12;
+    // Past this depth the text column would run off the page.
+    const step = Math.min(depth, 12) * 12;
+    const x = left + 12 + step;
     const quoted = {
       x,
-      width: CONTENT_W - (left - M.left) - 16 - depth * 12,
+      width: CONTENT_W - (left - M.left) - 16 - step,
       leftBar: ACCENT,
       bg: QUOTE_BG,
     };

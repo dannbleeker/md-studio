@@ -627,6 +627,15 @@ describe('expandEmbeds: footnotes and definitions of an embedded note', () => {
     expect(out).not.toContain('> [r]:');
     expect(out).toContain('[r]: https://host.example/');
   });
+
+  it('leaves an escaped bracket of the note as typed text', async () => {
+    const out = await expandEmbeds(
+      'A\n\n![[Esc]]',
+      null,
+      fakeEnv({ 'Esc.md': 'Type \\[r] or [r].\n\n[r]: https://note.example/\n' })
+    );
+    expect(out).toContain('> Type \\[r] or [r](https://note.example/).');
+  });
 });
 
 describe('expandEmbeds: limits', () => {

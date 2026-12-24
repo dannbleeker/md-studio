@@ -376,6 +376,12 @@ function webImage(ref: WikiRef): string {
 const REF_DEFINITION =
   /^ {0,3}\[([^\]\n^][^\]\n]*)\]:[ \t]*(<[^>\n]*>|\S+)(?:[ \t]+("[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/;
 const REF_USE = /(!?)\[((?:[^[\]\\]|\\.)*)\](?:\[((?:[^[\]\\]|\\.)*)\])?/g;
+/** Whether the character at `at` is escaped by an odd number of backslashes before it. */
+function escapedAt(text: string, at: number): boolean {
+  let n = 0;
+  while (at - n - 1 >= 0 && text[at - n - 1] === '\\') n++;
+  return n % 2 === 1;
+}
 const refLabel = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
@@ -411,6 +417,8 @@ function inlineReferenceLinks(text: string): string {
       if (label.startsWith('^') || body[at - 1] === '[' || next === ']' || inCode(bodyCode, at))
         return whole;
       if (ref === undefined && next === '(') return whole;
+      // `\[x]` is a literal bracket, not a link; after `\!` the bracket still starts one.
+      if (escapedAt(body, at) && bang === '') return whole;
       const target = definitions.get(refLabel(ref ? ref : label));
       return target === undefined ? whole : `${bang}[${label}](${target})`;
     }

@@ -46,6 +46,22 @@ describe('extractNoteLinks', () => {
     };
     time(2000);
     const small = Math.max(time(40_000), 1);
-    expect(time(80_000)).toBeLessThan(small * 6);
+    expect(time(160_000)).toBeLessThan(small * 10);
+  });
+
+  it('stays linear on many unclosed angle destinations', { tags: ['stress'] }, () => {
+    const time = (n: number) => {
+      const md = '](<'.repeat(n);
+      let best = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        extractNoteLinks(md);
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
+    };
+    time(1000);
+    const small = Math.max(time(40_000), 1);
+    expect(time(160_000)).toBeLessThan(small * 10);
   });
 });

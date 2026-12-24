@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Bug hunt, round 3.** Export: footnotes follow the same code rules as the
+  panes (an escaped `\[^1]` stays text, a code span may wrap a line), note 10
+  and later keep their further paragraphs, a link in Word keeps its bold text
+  and its picture, and an escaped bracket in an embedded note stays a bracket.
+  A folder closed while it was opening no longer leaves "Reading the folder"
+  showing. Four scans that crafted documents could make quadratic are linear,
+  and the scaling tests now compare sizes four times apart: at twice the size
+  their limit let a quadratic scan pass.
 - **Privacy: diagrams follow the web images setting.** Mermaid builds a
   drawing in the page before it becomes a picture, so an image shape, a
   `url(...)` in a style or an `<img>` in a label contacted its server although

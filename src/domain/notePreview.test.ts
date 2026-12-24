@@ -41,6 +41,6 @@ describe('notePreview', () => {
     };
     time(1000);
     const small = Math.max(time(200_000), 1);
-    expect(time(400_000)).toBeLessThan(small * 6);
+    expect(time(800_000)).toBeLessThan(small * 10);
   });
 });

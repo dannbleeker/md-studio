@@ -66,8 +66,8 @@ describe('parseFrontMatterCard', () => {
     };
     time(1000);
     const small = Math.max(time(20_000), 1);
-    const large = time(40_000);
-    expect(large).toBeLessThan(small * 6);
+    const large = time(80_000);
+    expect(large).toBeLessThan(small * 10);
   });
 
   it('leaves out a list written over several lines', () => {

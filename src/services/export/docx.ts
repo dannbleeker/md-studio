@@ -41,7 +41,13 @@ const MONO = 'Consolas';
 const ACCENT = '3D5170';
 const CODE_FILL = 'F1F4F8';
 
-type Style = { bold?: boolean; italics?: boolean; strike?: boolean; code?: boolean };
+type Style = {
+  bold?: boolean;
+  italics?: boolean;
+  strike?: boolean;
+  code?: boolean;
+  link?: boolean;
+};
 
 /** marked leaves named entities (&copy;, &nbsp;, &mdash;…) encoded in its tokens. */
 const decode = (s: string) => decodeHTML(s);
@@ -56,6 +62,7 @@ function run(text: string, style: Style): TextRun {
     bold: style.bold ?? false,
     italics: style.italics ?? false,
     strike: style.strike ?? false,
+    ...(style.link ? { style: 'Hyperlink' } : {}),
     ...(style.code
       ? { font: MONO, shading: { type: ShadingType.CLEAR, fill: CODE_FILL, color: 'auto' } }
       : {}),
@@ -81,17 +88,13 @@ function inline(tokens: Token[] | undefined, style: Style = {}): ParagraphChild[
         break;
       case 'link': {
         const link = t as Tokens.Link;
-        const text = plain(link.tokens) || link.href;
-        if (/^(https?:|mailto:)/i.test(link.href)) {
-          out.push(
-            new ExternalHyperlink({
-              link: link.href,
-              children: [new TextRun({ text, style: 'Hyperlink' })],
-            })
-          );
-        } else {
-          out.push(run(text, style));
-        }
+        const web = /^(https?:|mailto:)/i.test(link.href);
+        const linked = web ? { ...style, link: true } : style;
+        // The link's own content, so a linked picture and bold link text stay what they are.
+        const children = inline(link.tokens, linked);
+        if (children.length === 0) children.push(run(link.href, linked));
+        if (web) out.push(new ExternalHyperlink({ link: link.href, children }));
+        else out.push(...children);
         break;
       }
       case 'image': {
@@ -132,14 +135,6 @@ function inline(tokens: Token[] | undefined, style: Style = {}): ParagraphChild[
     }
   }
   return out;
-}
-
-function plain(tokens: Token[] | undefined): string {
-  return (tokens ?? [])
-    .map((t) =>
-      'tokens' in t && t.tokens ? plain(t.tokens) : 'text' in t ? decode(String(t.text)) : ''
-    )
-    .join('');
 }
 
 function blocks(tokens: Token[], level = 0, quote = false): (Paragraph | Table)[] {

@@ -166,13 +166,13 @@ export function splitBlocks(md: string): BlockRange[] {
     code = false;
   };
   const lines = md.slice(pos).split('\n');
+  let nextText = 0;
   /** The next non-blank line after `i` is indented as code. */
   const codeFollows = (i: number) => {
-    for (let j = i + 1; j < lines.length; j++) {
-      const next = lines[j]!;
-      if (next.trim() !== '') return CODE_INDENT.test(next);
-    }
-    return false;
+    // Kept between calls: each line of a long blank run asks for the same one.
+    if (nextText <= i) nextText = i + 1;
+    while (nextText < lines.length && lines[nextText]!.trim() === '') nextText++;
+    return nextText < lines.length && CODE_INDENT.test(lines[nextText]!);
   };
   for (const [i, line] of lines.entries()) {
     const lineEnd = pos + line.length;

@@ -106,4 +106,24 @@ describe('inlineFootnotes', () => {
       '[^a[^b] [^] [^ x] [^a] [^^] [^a\n[^b]: one\n[^a[^b]: two\n[^^]: three\n[^a]: four\n';
     expect(inlineFootnotes(md).split('\n---\n')[0]).toBe('\\[1\\] [^] [^ x] \\[2\\] \\[3\\] [^a\n');
   });
+
+  it('keeps escaped references and code that a fence with a language would seem to close', () => {
+    const md = 'Typed \\[^1] and real[^1].\n\n```\n```js\n[^1]: in code\n```\n\n[^1]: Note.\n';
+    expect(inlineFootnotes(md)).toBe(
+      'Typed \\[^1] and real\\[1\\].\n\n```\n```js\n[^1]: in code\n```\n\n---\n\n1. Note.\n'
+    );
+  });
+
+  it('leaves a code span that wraps over a line alone', () => {
+    const md = 'A `b\n[^1] c` d[^1]\n\n[^1]: Note.\n';
+    expect(inlineFootnotes(md)).toContain('A `b\n[^1] c` d\\[1\\]');
+  });
+
+  it('indents the later paragraphs of note 10 under its text', () => {
+    const labels = Array.from({ length: 10 }, (_, i) => `[^${i + 1}]`);
+    const notes = labels.map((l) => `${l}: First.\n\n    Second.`).join('\n\n');
+    const out = inlineFootnotes(`${labels.join(' ')}\n\n${notes}\n`);
+    expect(out).toContain('\n9. First.\n\n   Second.');
+    expect(out).toContain('\n10. First.\n\n    Second.');
+  });
 });

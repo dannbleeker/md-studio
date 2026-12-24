@@ -27,7 +27,7 @@ vi.mock('./handleStore', async (importOriginal) => ({
   deleteHandleAt: async () => {},
 }));
 
-const { openFolder, useFolder, watchFolder } = await import('./folder');
+const { closeFolder, openFolder, useFolder, watchFolder } = await import('./folder');
 
 const folder = (name: string) =>
   ({
@@ -85,5 +85,14 @@ describe('folder mode note list', () => {
     release();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(useFolder.getState().notes).toEqual(['new.md']);
+  });
+
+  it('shows no scan for a folder closed while it was being stored', async () => {
+    disk.paths.set('Vault', ['a.md']);
+    const opening = pick(folder('Vault'));
+    await Promise.resolve();
+    await closeFolder();
+    await opening;
+    expect(useFolder.getState().status).toBe('none');
   });
 });

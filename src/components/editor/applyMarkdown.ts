@@ -111,7 +111,9 @@ export function applyIncremental(editor: Editor, oldMd: string, newMd: string): 
   if (actsAtDistance(region.oldText) || actsAtDistance(region.newText)) return false;
   // Display math may run across blank lines, so a region could cut one in two.
   if (region.oldText.includes('$$') || region.newText.includes('$$')) return false;
-  if (hasReferenceDefinition(newMd) && /\[[^\]]*\]/.test(region.newText)) return false;
+  const bracket = region.newText.indexOf('[');
+  if (bracket >= 0 && region.newText.includes(']', bracket) && hasReferenceDefinition(newMd))
+    return false;
   return editor.action((ctx) => {
     const view = ctx.get(editorViewCtx);
     const parse = parseWithMath(ctx.get(parserCtx));

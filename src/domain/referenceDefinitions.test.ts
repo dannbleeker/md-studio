@@ -86,4 +86,25 @@ describe('reference definitions', () => {
     const md = '[x]: https://x.dk\nand then prose\n';
     expect(splitDefinitions(md).definitions).toBe('');
   });
+
+  it('stays linear on lines of unclosed brackets', { tags: ['stress'] }, () => {
+    const time = (n: number) => {
+      const md = '[a\n'.repeat(n);
+      let best = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        hasReferenceDefinition(md);
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
+    };
+    time(1000);
+    const small = Math.max(time(10_000), 1);
+    expect(time(40_000)).toBeLessThan(small * 10);
+  });
+
+  it('reads a label with an escaped bracket, and not one with a bare bracket', () => {
+    expect(hasReferenceDefinition('[a\\]b]: https://x.dk')).toBe(true);
+    expect(hasReferenceDefinition('[a[b]: https://x.dk')).toBe(false);
+  });
 });
