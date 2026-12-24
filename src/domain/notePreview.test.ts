@@ -43,4 +43,9 @@ describe('notePreview', () => {
     const small = Math.max(time(200_000), 1);
     expect(time(800_000)).toBeLessThan(small * 10);
   });
+
+  it('skips a whole code block, with shorter or other fences inside it', () => {
+    expect(notePreview('````md\n```\ncode\n````\n\nText.\n').text).toBe('Text.');
+    expect(notePreview('~~~\n```\ncode\n~~~\n\nText.\n').text).toBe('Text.');
+  });
 });

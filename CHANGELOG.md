@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Bug hunt, round 4.** Replace in the visual pane took `$` in the new text
+  as a group: replacing `price` with `US$100` wrote `US00`. It is literal now
+  unless the search is a regular expression, as in the text pane. A search
+  that ignores case no longer lands off its match after a Turkish `İ`. An edit
+  beside a definition inside a quote or a list item keeps `\[label]` escaped.
+  A callout named like a JavaScript property (`[!constructor]`) no longer
+  turns an embedded note into plain text, and a link's hover card skips a code
+  block with other fences inside it.
 - **Bug hunt, round 3.** Export: footnotes follow the same code rules as the
   panes (an escaped `\[^1]` stays text, a code span may wrap a line), note 10
   and later keep their further paragraphs, a link in Word keeps its bold text

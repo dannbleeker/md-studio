@@ -75,7 +75,8 @@ export function parseCallout(text: string): Callout | null {
   const title = text.slice(match[0].length, titleEnd).trim();
   return {
     type,
-    kind: KINDS[type] ?? 'note',
+    // Own keys only: `[!constructor]` is a type like any other, not a property every object has.
+    kind: Object.hasOwn(KINDS, type) ? (KINDS[type] ?? 'note') : 'note',
     label: type.charAt(0).toUpperCase() + type.slice(1),
     title: title === '' ? null : title,
     // A marker alone on its line takes the line break with it, so the body starts at the top.

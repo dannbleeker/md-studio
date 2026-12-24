@@ -1693,6 +1693,14 @@ describe('the miss count behind the banner', () => {
       expect(listener).toHaveBeenCalled();
     });
 
+    it('copes with a missing name that cannot be percent-encoded', async () => {
+      const { ctx } = await missed('![[\ud800.png]]', '\ud800.png');
+      useStore.getState().setMarkdown('nothing here', 'text');
+      await vi.waitFor(async () =>
+        expect(await attachmentStatus(ctx)).toMatchObject({ misses: 0 })
+      );
+    });
+
     it('drops a miss when its embed is deleted', async () => {
       const { ctx } = await missed('![[typo.png]]', 'typo.png');
       useStore.getState().setMarkdown('nothing here', 'text');

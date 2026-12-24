@@ -19,8 +19,11 @@ import { codeRanges, inCode } from './codeRegions';
  * or `X`) at the start of a list item.
  */
 
-/** A line that starts a link reference definition; group 1 is the label. */
-const DEFINITION = /^ {0,3}\[([^\]\n]+)\]:/gm;
+/**
+ * A line that starts a link reference definition; group 1 is the label. A definition inside a
+ * quote or a list item counts for the whole document too, so their markers may come first.
+ */
+const DEFINITION = /^[ \t>*+\-.)\d]*\[([^\]\n]+)\]:/gm;
 /** What comes before a list item's content on its line: quotes, then the marker. */
 const LIST_ITEM_START = /^ *(?:> ?)*(?:[-*+]|\d{1,9}[.)])[ \t]+$/;
 const TASK_LABEL = /^[ xX]$/;

@@ -513,30 +513,32 @@ export function peekNoteRead(
   return entry ? noteOk(entry, ambiguous) : undefined;
 }
 
-const MIME_BY_EXTENSION: Record<string, string> = {
-  pdf: 'application/pdf',
-  svg: 'image/svg+xml',
-  webp: 'image/webp',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  avif: 'image/avif',
-  bmp: 'image/bmp',
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  m4a: 'audio/mp4',
-  ogg: 'audio/ogg',
-  oga: 'audio/ogg',
-  opus: 'audio/ogg',
-  aac: 'audio/aac',
-  flac: 'audio/flac',
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-  ogv: 'video/ogg',
-  mov: 'video/quicktime',
-  md: 'text/markdown',
-};
+const MIME_BY_EXTENSION = new Map(
+  Object.entries({
+    pdf: 'application/pdf',
+    svg: 'image/svg+xml',
+    webp: 'image/webp',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    avif: 'image/avif',
+    bmp: 'image/bmp',
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    m4a: 'audio/mp4',
+    ogg: 'audio/ogg',
+    oga: 'audio/ogg',
+    opus: 'audio/ogg',
+    aac: 'audio/aac',
+    flac: 'audio/flac',
+    mp4: 'video/mp4',
+    webm: 'video/webm',
+    ogv: 'video/ogg',
+    mov: 'video/quicktime',
+    md: 'text/markdown',
+  })
+);
 
 /** Bytes of a vault file for export; null when it is over `maxBytes`. No object URL is made. */
 export async function readAttachmentBytes(
@@ -553,7 +555,7 @@ export async function readAttachmentBytes(
     if (file.size > maxBytes) return null;
     return {
       bytes: new Uint8Array(await file.arrayBuffer()),
-      type: file.type || MIME_BY_EXTENSION[extOf(path)] || 'application/octet-stream',
+      type: file.type || MIME_BY_EXTENSION.get(extOf(path)) || 'application/octet-stream',
     };
   } catch {
     return null;

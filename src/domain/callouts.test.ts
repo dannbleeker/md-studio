@@ -39,4 +39,8 @@ describe('parseCallout', () => {
   it('handles a marker with nothing after it', () => {
     expect(parseCallout('[!note]')).toMatchObject({ title: null, hideLength: 7, titleEnd: 7 });
   });
+
+  it('reads a type named like an object property as an unknown one', () => {
+    expect(parseCallout('[!constructor] x')).toMatchObject({ type: 'constructor', kind: 'note' });
+  });
 });

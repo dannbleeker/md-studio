@@ -55,4 +55,13 @@ describe('keepSourceStyle and escaped brackets', () => {
       'a\n\n<br>\n\nb\n\nc edited\n'
     );
   });
+
+  it('keeps the escape when the definition stands in a quote or a list item', () => {
+    for (const marker of ['> ', '- ', '> 1. ']) {
+      const definition = `${marker}[todo]: https://x.dk\n`;
+      expect(merge(`a \\[todo] b\n\n${definition}`, `a \\[todo] c\n\n${definition}`)).toContain(
+        '\\[todo] c'
+      );
+    }
+  });
 });
