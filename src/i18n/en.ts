@@ -255,6 +255,7 @@ export const en = {
   'folder.linkedFrom': 'Linked from',
   'folder.linkedFromNone': 'No other note links here.',
   'folder.linkedFromWorking': 'Looking…',
+  'folder.linkedFromFailed': 'The notes could not be searched.',
   'folder.linkedFromMany': 'Only the first notes were searched.',
   'folder.linkedFromOutside': 'This note is not in the open folder.',
   'nav.back': 'Back',

@@ -147,8 +147,20 @@ export const COMMANDS: readonly Command[] = [
     label: 'cmd.toggleFolder',
     run: () => state().updateSettings({ showFolder: !state().settings.showFolder }),
   },
-  { id: 'nav-back', editorOnly: true, label: 'cmd.back', run: () => void goBack() },
-  { id: 'nav-forward', editorOnly: true, label: 'cmd.forward', run: () => void goForward() },
+  {
+    id: 'nav-back',
+    editorOnly: true,
+    label: 'cmd.back',
+    shortcut: 'Alt+Left',
+    run: () => void goBack(),
+  },
+  {
+    id: 'nav-forward',
+    editorOnly: true,
+    label: 'cmd.forward',
+    shortcut: 'Alt+Right',
+    run: () => void goForward(),
+  },
   {
     id: 'focus-mode',
     editorOnly: true,

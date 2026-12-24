@@ -15,7 +15,7 @@ export type MermaidBlock = {
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 export function findMermaidBlocks(text: string): MermaidBlock[] {
-  if (!text.includes('mermaid')) return [];
+  if (!/mermaid/i.test(text)) return [];
   const blocks: MermaidBlock[] = [];
   let open: { char: string; length: number; mermaid: boolean; start: number; from: number } | null =
     null;

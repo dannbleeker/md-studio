@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- **Bug hunt, round 1: text and files.**
+  - A `<br>` paragraph in the source is no longer deleted by a visual edit
+    elsewhere (`emptyLines.ts`, `ownMarkers`), and a formula longer than 5,000
+    characters comes back from its placeholder.
+  - Headings are found by the same block scanner as code
+    (`codeRegions.ts`, `headingSpans`), so the outline agrees with the visual
+    pane on lists, lazy lines and HTML; `headingsParity.test.ts` compares the
+    two on random documents.
+  - One save per tab at a time: a second Ctrl+S during a slow save no longer
+    asks about a "newer" file. A file reloaded from disk brings its own line
+    endings and encoding, a tab shown by closing another is checked against the
+    disk, and a recent file clicked twice opens once.
+  - Undo starts fresh for each document shown, in both panes.
+  - The front matter card reads unindented YAML lists, quoted commas and
+    trailing comments.
+- **Bug hunt, round 1: interface.**
+  - Switching the view keeps the place in the document (with linked scroll
+    on), and split view opens lined up with the pane that was on screen.
+  - Shortcuts: AltGr no longer counts as Ctrl, a held key acts once,
+    Option+arrow stays with the cursor on a Mac, and the start screen's hidden
+    document is left alone. Escape during IME composition only cancels it.
+  - The find bar counts again after the text or tab changes, the outline
+    follows editors that load after it, a drag that ends outside a dialog does
+    not close it, a note that fails to open is not added to the history, and
+    a link's heading is not looked for in another document.
+  - Exports: tall images fit a Word page, very deep lists stay on the PDF page,
+    JPEGs with fill bytes are embedded, and vault images over the size limit
+    are skipped.
+- **Bug hunt, round 1: crafted documents.** The front matter title and the
+  empty-paragraph marker were quadratic on long runs of blanks, a front matter
+  block with very many backticks overflowed the stack on export, and lists
+  nested hundreds deep stalled the visual pane: `nesting.ts` now counts list
+  markers and indentation too.
+
 - **Milkdown 7.26.1** (Dependabot #103, which went red), with the
   `@milkdown/transformer` patch re-created for it and the lockfile regenerated
   with pnpm 10.28.0, so there is one copy of `prosemirror-view` and

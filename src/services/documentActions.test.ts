@@ -84,6 +84,14 @@ describe('recent files with handles', () => {
     resetStoreForTest();
   });
 
+  it('opens one tab for a recent file clicked twice', async () => {
+    handles.set('id-1', fakeHandle('notes.md', '# Disk'));
+    await Promise.all([openRecent(recent('id-1')), openRecent(recent('id-1'))]);
+    expect(
+      syncedTabs(useStore.getState()).filter((t) => t.doc.fileName === 'notes.md')
+    ).toHaveLength(1);
+  });
+
   it('reopens the file from disk, current content, linked for Save', async () => {
     const h = fakeHandle('notes.md', '# On disk now');
     handles.set('h1', h);
@@ -222,6 +230,30 @@ describe('files changed on disk outside MD Studio', () => {
     });
   });
 
+  it('takes the new line endings and encoding with the reloaded text', async () => {
+    const h = fakeHandle('a.md', 'v1\n');
+    openOnDisk(h);
+    h.content = 'v2\r\nmore\r\n';
+    await checkDiskChanges();
+    expect(useStore.getState().doc.markdown).toBe('v2\nmore\n');
+    useStore.getState().setMarkdown('v3\nmore\n', 'text');
+    await saveDocument();
+    expect(h.content).toBe('v3\r\nmore\r\n');
+  });
+
+  it('checks the tab that shows once the one before it is closed', async () => {
+    const a = fakeHandle('a.md', 'A');
+    const b = fakeHandle('b.md', 'B');
+    useStore.getState().loadDocument(createDocument('A', 'a.md'), a, 'id-a');
+    useStore.getState().loadDocument(createDocument('B', 'b.md'), b, 'id-b');
+    a.content = 'A from another app';
+    await closeTab();
+    expect(useStore.getState().doc).toMatchObject({
+      fileName: 'a.md',
+      markdown: 'A from another app',
+    });
+  });
+
   it('counts a visual edit not yet reported as unsaved work, not reloading over it', async () => {
     const h = fakeHandle('a.md', 'v1');
     openOnDisk(h);
@@ -332,6 +364,37 @@ describe('saves that take a while', () => {
     await saving;
     const messages = useUiStore.getState().toasts.map((toast) => toast.message);
     expect(messages.some((m) => m.includes('changed on disk'))).toBe(false);
+  });
+
+  it('runs a second save after the first, without mistaking it for another app’s', async () => {
+    useUiStore.setState({ confirm: null, toasts: [] });
+    const { h, release } = slowHandle('a.md', 'v1');
+    useStore.getState().loadDocument(createDocument('v1', 'a.md'), h, 'id-a');
+    useStore.getState().setMarkdown('v2', 'text');
+    const first = saveDocument();
+    await vi.waitFor(() => expect(h.content).toBe('v2'));
+    useStore.getState().setMarkdown('v3', 'text');
+    const second = saveDocument();
+    const third = saveDocument();
+    release();
+    await Promise.all([first, second, third]);
+    expect(useUiStore.getState().confirm).toBeNull();
+    expect(h.content).toBe('v3');
+    expect(useStore.getState().doc.savedMarkdown).toBe('v3');
+  });
+
+  it('does not ask again for a save pressed while the first was called off', async () => {
+    useUiStore.setState({ confirm: null, toasts: [] });
+    const h = fakeHandle('a.md', 'theirs');
+    useStore.getState().loadDocument(createDocument('v1', 'a.md'), h, 'id-a');
+    useStore.getState().setMarkdown('mine', 'text');
+    const first = saveDocument();
+    const second = saveDocument();
+    await vi.waitFor(() => expect(useUiStore.getState().confirm).not.toBeNull());
+    useUiStore.getState().confirm?.resolve(false);
+    await Promise.all([first, second]);
+    expect(useUiStore.getState().confirm).toBeNull();
+    expect(h.content).toBe('theirs');
   });
 
   it('records the save on the tab it started in, even after a tab switch', async () => {

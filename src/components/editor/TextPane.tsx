@@ -18,8 +18,8 @@ import { minimalChange } from '@/domain/textDiff';
 import { t } from '@/i18n';
 import { useStore } from '@/store';
 import { flushEditors } from '@/store/flush';
-import { registerViewPart } from '@/store/viewState';
-import { editors, isHidden, restoreScroll } from './editorRegistry';
+import { registerViewPart, type TabView } from '@/store/viewState';
+import { editors, editorsChanged, isHidden, restoreScroll } from './editorRegistry';
 import { embedDecorations } from './embedDecorations';
 import { markdownWithFrontMatter } from './frontMatterLanguage';
 import { highlightStyle } from './highlight';
@@ -105,19 +105,21 @@ export function TextPane({ onAdapter }: Props) {
     // Mounted again after the start screen: back to the cursor and scroll
     // the store kept for this document (see setScreen).
     const { doc: initial, restoreView: at } = useStore.getState();
-    const clampInitial = (n: number) => Math.min(Math.max(n, 0), initial.markdown.length);
-    const view = new EditorView({
-      parent: host.current,
-      state: EditorState.create({
-        doc: initial.markdown,
-        ...(at
-          ? { selection: { anchor: clampInitial(at.textAnchor), head: clampInitial(at.textHead) } }
-          : {}),
+    /**
+     * A fresh state for each document shown. One view serves every tab in
+     * turn: a state carried over would keep the undo history too, and Ctrl+Z
+     * after a tab switch could put text of the last document into this one.
+     */
+    const stateFor = (text: string, at: TabView | null) => {
+      const clamp = (n: number) => Math.min(Math.max(n, 0), text.length);
+      return EditorState.create({
+        doc: text,
+        selection: { anchor: clamp(at?.textAnchor ?? 0), head: clamp(at?.textHead ?? 0) },
         extensions: [
           basicSetup,
           // Takes precedence over basicSetup's fallback default style.
           syntaxHighlighting(highlightStyle),
-          language.of(languageFor(useStore.getState().doc.markdown.split(/(?=\n)/))),
+          language.of(languageFor(text.split(/(?=\n)/))),
           embedDecorations((s) => language.get(s) === plainText),
           guardNesting,
           // Search state for the app's find bar (its own panel stays closed).
@@ -145,10 +147,15 @@ export function TextPane({ onAdapter }: Props) {
             useStore.getState().setMarkdown(update.state.doc.toString(), 'text');
           }),
         ],
-      }),
+      });
+    };
+    const view = new EditorView({
+      parent: host.current,
+      state: stateFor(initial.markdown, at),
     });
 
     editors.text = view;
+    editorsChanged();
     if (at) restoreScroll(view.scrollDOM, at.textScroll);
     const onFocus = () => {
       editors.lastFocused = 'text';
@@ -172,23 +179,17 @@ export function TextPane({ onAdapter }: Props) {
       }
       const loaded = state.loadId !== prev.loadId;
       if (!loaded && (state.doc.markdown === prev.doc.markdown || state.source === 'text')) return;
-      const current = view.state.doc.toString();
       if (loaded) {
         // A tab switched back to returns to its cursor and scroll; a newly
         // opened document starts at the top.
         const at = state.restoreView;
-        const clamp = (n: number) => Math.min(Math.max(n, 0), state.doc.markdown.length);
-        view.dispatch({
-          changes: { from: 0, to: current.length, insert: state.doc.markdown },
-          selection: { anchor: clamp(at?.textAnchor ?? 0), head: clamp(at?.textHead ?? 0) },
-          annotations: FROM_STORE,
-        });
+        view.setState(stateFor(state.doc.markdown, at));
         restoreScroll(view.scrollDOM, at?.textScroll ?? 0);
         return;
       }
       // Apply only the span the visual pane changed, so the cursor and
       // scroll position here survive.
-      const change = minimalChange(current, state.doc.markdown);
+      const change = minimalChange(view.state.doc.toString(), state.doc.markdown);
       if (change) view.dispatch({ changes: change, annotations: FROM_STORE });
     });
 
@@ -215,6 +216,7 @@ export function TextPane({ onAdapter }: Props) {
       unregisterView();
       view.contentDOM.removeEventListener('focus', onFocus);
       if (editors.text === view) editors.text = null;
+      editorsChanged();
       view.destroy();
     };
   }, [onAdapter]);

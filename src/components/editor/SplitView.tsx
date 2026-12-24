@@ -1,10 +1,16 @@
 import { lazy, useCallback, useEffect, useRef } from 'react';
-import { buildAnchors, fromAnchorPosition, toAnchorPosition } from '@/domain/scrollMap';
+import {
+  type AnchorPosition,
+  buildAnchors,
+  fromAnchorPosition,
+  toAnchorPosition,
+} from '@/domain/scrollMap';
 import { t } from '@/i18n';
 import { perfMeasure } from '@/services/perfMarks';
 import { useStore } from '@/store';
+import type { ViewMode } from '@/store/settings';
 import { LazyBoundary } from '../ui/LazyBoundary';
-import { editors } from './editorRegistry';
+import { editors, isHidden } from './editorRegistry';
 import type { ScrollAdapter } from './scrollAdapter';
 import { TextPane } from './TextPane';
 import { VisualPane } from './VisualPane';
@@ -17,27 +23,34 @@ const FormatToolbar = lazy(() =>
   import('./FormatToolbar').then((m) => ({ default: m.FormatToolbar }))
 );
 
-const atBottom = (el: HTMLElement) => el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+/** Scrolled to the end; a pane that shows all of its document is at its start, not its end. */
+const atBottom = (el: HTMLElement) =>
+  el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+
+/** Where a pane is in the document; 'end' when it is scrolled all the way down. */
+type Place = AnchorPosition | 'end';
+
+const placeOf = ({ scroller, headingOffsets }: ScrollAdapter): Place =>
+  atBottom(scroller)
+    ? 'end'
+    : toAnchorPosition(buildAnchors(headingOffsets(), scroller.scrollHeight), scroller.scrollTop);
+
+function goTo({ scroller, headingOffsets }: ScrollAdapter, place: Place): void {
+  scroller.scrollTop =
+    place === 'end'
+      ? scroller.scrollHeight
+      : fromAnchorPosition(buildAnchors(headingOffsets(), scroller.scrollHeight), place);
+}
+
+/** The pane a view shows; in split view, the one that leads. */
+const shownPane = (mode: ViewMode, leader: PaneId): PaneId =>
+  mode === 'split' ? leader : mode === 'text' ? 'text' : 'visual';
 
 /** Scroll `to` so it shows the same place in the document `from` shows. */
 function syncScroll(from: ScrollAdapter, to: ScrollAdapter) {
   const started = performance.now();
-  syncScrollNow(from, to);
+  goTo(to, placeOf(from));
   perfMeasure('linked-scroll', started);
-}
-
-function syncScrollNow(from: ScrollAdapter, to: ScrollAdapter) {
-  const src = from.scroller;
-  const dst = to.scroller;
-  if (atBottom(src)) {
-    dst.scrollTop = dst.scrollHeight;
-    return;
-  }
-  const pos = toAnchorPosition(
-    buildAnchors(from.headingOffsets(), src.scrollHeight),
-    src.scrollTop
-  );
-  dst.scrollTop = fromAnchorPosition(buildAnchors(to.headingOffsets(), dst.scrollHeight), pos);
 }
 
 /**
@@ -61,6 +74,36 @@ export function SplitView() {
   const setVisual = useCallback((a: ScrollAdapter | null) => {
     adapters.current.visual = a;
   }, []);
+
+  // A view change can bring up a pane that was hidden, and so stayed where it was. It goes to
+  // the place the pane on screen was showing, which has to be read before React hides that one:
+  // the store tells its subscribers first.
+  const carried = useRef<{ from: PaneId; place: Place } | null>(null);
+  useEffect(
+    () =>
+      useStore.subscribe((state, prev) => {
+        if (state.viewMode === prev.viewMode) return;
+        const from = shownPane(prev.viewMode, leader.current);
+        const pane = adapters.current[from];
+        carried.current = pane && !isHidden(pane.scroller) ? { from, place: placeOf(pane) } : null;
+      }),
+    []
+  );
+  useEffect(() => {
+    const left = carried.current;
+    carried.current = null;
+    if (!left || !linkedScroll) return;
+    const { from, place } = left;
+    // Entering split view: the pane that was on screen leads (the effect below lines them up).
+    if (viewMode === 'split') leader.current = from;
+    const to = adapters.current[shownPane(viewMode, from)];
+    if (viewMode === 'split' || shownPane(viewMode, from) === from || !to) return;
+    editors.linkedScrollPausedUntil = performance.now() + 400;
+    goTo(to, place);
+    // Again once the pane is laid out: the editor only guesses line heights while hidden.
+    const frame = requestAnimationFrame(() => goTo(to, place));
+    return () => cancelAnimationFrame(frame);
+  }, [viewMode, linkedScroll]);
 
   useEffect(() => {
     if (viewMode !== 'split' || !linkedScroll) return;
@@ -99,8 +142,12 @@ export function SplitView() {
         el.removeEventListener('scroll', onScroll);
       });
     }
-    // Line the panes up immediately when linking is switched on.
-    syncScroll(text, visual);
+    // Line the panes up immediately when linking is switched on or split view opens.
+    const lineUp = () =>
+      leader.current === 'visual' ? syncScroll(visual, text) : syncScroll(text, visual);
+    lineUp();
+    const settled = requestAnimationFrame(lineUp);
+    cleanups.push(() => cancelAnimationFrame(settled));
     return () => {
       for (const fn of cleanups) fn();
     };

@@ -1026,6 +1026,8 @@ describe('readAttachmentBytes', () => {
     expect(Array.from(pdf?.bytes ?? [])).toEqual([1, 2, 3]);
     expect(pdf?.type).toBe('application/pdf');
     expect((await readAttachmentBytes(ctx, 'b.weird'))?.type).toBe('application/octet-stream');
+    // Too large for the caller: not read at all.
+    expect(await readAttachmentBytes(ctx, 'a.pdf', 0)).toBeNull();
     expect(urls.create).not.toHaveBeenCalled();
   });
 

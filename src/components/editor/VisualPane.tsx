@@ -19,7 +19,6 @@ import { getMarkdown } from '@milkdown/kit/utils';
 import { search } from 'prosemirror-search';
 import { useEffect, useRef } from 'react';
 import { EMBED_NODE_NAME } from '@/domain/embeds';
-import { dropEmptyLineMarkers } from '@/domain/emptyLines';
 import { withMathPlaceholders } from '@/domain/mathPlaceholder';
 import { rememberPosition } from '@/domain/readPositions';
 import { buildAnchors, fromAnchorPosition, toAnchorPosition } from '@/domain/scrollMap';
@@ -32,8 +31,9 @@ import { showToast } from '@/store/ui';
 import { registerViewPart } from '@/store/viewState';
 import { applyFull, applyIncremental } from './applyMarkdown';
 import { boundedMarkerCheck } from './boundedMarkerCheck';
+import { clearVisualHistory } from './clearHistory';
 import { clickSelection } from './clickSelection';
-import { editors, isHidden, restoreScroll, visualHeadings } from './editorRegistry';
+import { editors, editorsChanged, isHidden, restoreScroll, visualHeadings } from './editorRegistry';
 import { configureEmbedStringify, embeds, remarkEmbeds } from './embedNode';
 import { embedNodeView } from './embedView';
 import { reportFormat } from './formatState';
@@ -78,8 +78,7 @@ export function VisualPane({ onAdapter }: Props) {
       unreported = false;
       if (failed) return;
       const previous = useStore.getState().doc.markdown;
-      const serialized = dropEmptyLineMarkers(markdown);
-      useStore.getState().setMarkdown(keepSourceStyle(ctx, previous, serialized), 'visual');
+      useStore.getState().setMarkdown(keepSourceStyle(ctx, previous, markdown), 'visual');
     };
 
     const create = (initial: string) =>
@@ -194,6 +193,7 @@ export function VisualPane({ onAdapter }: Props) {
           editors.milkdown = null;
         }
         editor = next;
+        editorsChanged();
       },
       applyFull,
       applyIncremental,
@@ -218,6 +218,12 @@ export function VisualPane({ onAdapter }: Props) {
       return visualHeadings(pm).map((el) => el.getBoundingClientRect().top - base);
     };
 
+    const resumeTimers: ReturnType<typeof setTimeout>[] = [];
+    /** The tries still to come are for the document they were set for, not the next one shown. */
+    const stopResuming = () => {
+      for (const timer of resumeTimers.splice(0)) clearTimeout(timer);
+    };
+
     // Where the reader had got to in each file, kept across sessions: a file
     // opens again where it was left, unless the reader has already moved.
     let positions = loadReadPositions();
@@ -225,6 +231,7 @@ export function VisualPane({ onAdapter }: Props) {
     // Scroll events right after a load are the page being replaced, not the reader moving.
     let holdSavingUntil = 0;
     const resume = (handleId: string | null) => {
+      stopResuming();
       holdSavingUntil = performance.now() + 1500;
       userScrolled = false;
       const saved = handleId ? positions[handleId] : undefined;
@@ -240,7 +247,6 @@ export function VisualPane({ onAdapter }: Props) {
       // The layout settles for a while (images, embeds): try again as it does.
       for (const delay of [60, 350, 1000]) resumeTimers.push(setTimeout(apply, delay));
     };
-    const resumeTimers: ReturnType<typeof setTimeout>[] = [];
     let saveTimer: ReturnType<typeof setTimeout> | null = null;
     const onScroll = () => {
       if (saveTimer !== null) clearTimeout(saveTimer);
@@ -251,7 +257,8 @@ export function VisualPane({ onAdapter }: Props) {
           buildAnchors(headingOffsets(), scrollEl.scrollHeight),
           scrollEl.scrollTop
         );
-        positions = rememberPosition(positions, handleId, where, Date.now());
+        // Read again: another window of the app may have saved places of its own since.
+        positions = rememberPosition(loadReadPositions(), handleId, where, Date.now());
         saveReadPositions(positions);
       }, 500);
     };
@@ -291,6 +298,8 @@ export function VisualPane({ onAdapter }: Props) {
       }
       printFrontMatter(state.settings.exportFrontMatter);
       if (state.loadId !== prev.loadId) {
+        stopResuming();
+        if (editors.visual) clearVisualHistory(editors.visual);
         restoreScroll(scrollEl, state.restoreView?.visualScroll ?? 0);
         // A tab visited before keeps its own spot; a file opened fresh resumes.
         if (!state.restoreView) resume(state.handleId);
@@ -335,7 +344,7 @@ export function VisualPane({ onAdapter }: Props) {
       scrollEl.removeEventListener('scroll', onScroll);
       for (const type of userEvents) scrollEl.removeEventListener(type, noteUserScroll);
       if (saveTimer !== null) clearTimeout(saveTimer);
-      for (const timer of resumeTimers) clearTimeout(timer);
+      stopResuming();
       sync.dispose();
     };
   }, [onAdapter]);

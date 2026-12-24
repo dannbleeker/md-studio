@@ -380,7 +380,8 @@ export async function markdownToPdf({
   // Inside a quote (`quoted`), items sit right of the quote's bar and
   // carry its bar and background.
   function list(token, depth = 0, quoted = null) {
-    const indent = depth * 18 + (quoted ? quoted.x - M.left : 0);
+    // Past this depth the text column would run off the page.
+    const indent = Math.min(depth, 12) * 18 + (quoted ? quoted.x - M.left : 0);
     const inQuote = quoted
       ? { leftBar: quoted.leftBar, bg: quoted.bg, box: { x: quoted.x, width: quoted.width } }
       : {};

@@ -179,7 +179,7 @@ async function readSource(
     // The scheme is not reserved: a note can type `![x](attachment:any/path)` itself. Only
     // paths the embed expander resolved against the vault index may be read.
     const path = attachmentPath(parseSizeFragment(src).href);
-    return attachments?.has(path) ? readAttachmentBytes(ctx, path) : null;
+    return attachments?.has(path) ? readAttachmentBytes(ctx, path, MAX_SOURCE_BYTES) : null;
   }
   // Web images are never fetched: exporting must not contact another server.
   if (isWebImage(src) || !isRelativeUrl(src)) return null;

@@ -106,7 +106,7 @@ function inline(tokens: Token[] | undefined, style: Style = {}): ParagraphChild[
             (loaded.displayWidth
               ? (loaded.displayWidth * loaded.height) / loaded.width
               : loaded.height);
-          const scale = Math.min(1, MAX_IMAGE_PX / wide);
+          const scale = Math.min(1, MAX_IMAGE_PX / wide, MAX_IMAGE_HEIGHT_PX / tall);
           out.push(
             new ImageRun({
               type: loaded.type,
@@ -294,6 +294,8 @@ function blocks(tokens: Token[], level = 0, quote = false): (Paragraph | Table)[
 }
 
 const MAX_IMAGE_PX = 600;
+/** A page's text height (about 9 in): Word cuts off what a taller picture has below it. */
+const MAX_IMAGE_HEIGHT_PX = 860;
 /** A quote's left indent, in twips. */
 const QUOTE_INDENT = 567;
 

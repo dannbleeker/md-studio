@@ -161,7 +161,11 @@ function setRawItem(key: string, value: string): void {
 }
 
 export function loadSettings(): Record<string, unknown> {
-  return read<Record<string, unknown>>(SETTINGS_KEY) ?? {};
+  // Not an object (another tool wrote the key): as good as nothing stored.
+  const stored = read<unknown>(SETTINGS_KEY);
+  return typeof stored === 'object' && stored !== null && !Array.isArray(stored)
+    ? (stored as Record<string, unknown>)
+    : {};
 }
 
 export function saveSettings(settings: object): void {
@@ -198,11 +202,6 @@ export function loadRecents(): RecentEntry[] {
 }
 
 /**
- * Adds `entry` at the top. Entries are the same file when their handle ids
- * match; without handles, when their names match (two "notes.md" from
- * different folders are only told apart when both have handles).
- */
-/**
  * Entries are the same file when their handle ids match. Two entries
  * without handles are told apart by name only. One with a handle and one
  * without are different files: a dropped "README.md" must not replace a
@@ -211,6 +210,7 @@ export function loadRecents(): RecentEntry[] {
 const sameRecent = (a: RecentEntry, b: RecentEntry) =>
   a.handleId || b.handleId ? a.handleId === b.handleId : a.fileName === b.fileName;
 
+/** Adds `entry` at the top, in place of an older entry for the same file. */
 export function pushRecent(entry: RecentEntry): RecentEntry[] {
   const rest = loadRecents().filter((r) => !sameRecent(r, entry));
   // Too large to keep a snapshot of: a linked file is still listed (it

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument } from '@/domain/document';
-import { loadRecents, loadTabs, pushRecent, saveTabs } from './storage';
+import { loadRecents, loadSettings, loadTabs, pushRecent, SETTINGS_KEY, saveTabs } from './storage';
 
 const recent = (fileName: string, markdown = '# x') => ({
   fileName,
@@ -10,6 +10,13 @@ const recent = (fileName: string, markdown = '# x') => ({
 });
 
 describe('storage', () => {
+  it('ignores stored settings that are not an object', () => {
+    for (const bad of ['null', '"x"', '[1]', '3', '{']) {
+      localStorage.setItem(SETTINGS_KEY, bad);
+      expect(loadSettings()).toEqual({});
+    }
+  });
+
   it('round-trips the open tabs', () => {
     const doc = { ...createDocument('# Hello', 'a.md'), markdown: '# Hello!' };
     const state = {

@@ -28,9 +28,13 @@ async function same(a: FileSystemFileHandle, b: FileSystemFileHandle): Promise<b
   }
 }
 
-/** Opens a note and records the move. The note already open is the first entry. */
-export async function navigateToNote(handle: FileSystemFileHandle): Promise<void> {
+/**
+ * Opens a note and, once it is open, records the move. The note already open
+ * is the first entry. False when it could not be opened (a toast says why).
+ */
+export async function navigateToNote(handle: FileSystemFileHandle): Promise<boolean> {
   const current = useStore.getState().fileHandle;
+  if (!(await openHandle(handle))) return false;
   if (entries.length === 0 && current) {
     entries.push(current);
     index = 0;
@@ -43,7 +47,7 @@ export async function navigateToNote(handle: FileSystemFileHandle): Promise<void
     index = entries.length - 1;
   }
   publish();
-  await openHandle(handle);
+  return true;
 }
 
 /** A step still opening its note: a held Alt+Left repeats faster than notes open. */

@@ -721,3 +721,77 @@ test('a visual edit keeps link reference definitions where they were', async ({ 
   await expect.poll(() => textContent(page)).toContain('moreZ');
   expect(await textContent(page)).toBe(source.replace('more', 'moreZ'));
 });
+
+/** Sections long enough to scroll, each line naming its section. */
+const sections = (n: number) =>
+  Array.from({ length: n }, (_, i) => `## Section ${i}\n\n${`Text of ${i}.\n\n`.repeat(6)}`).join(
+    ''
+  );
+
+/** The first heading at or below the top of the visual pane. */
+const headingAtTop = (page: Page) =>
+  page.getByTestId('visual-editor').evaluate((doc) => {
+    const pane = doc.parentElement ?? doc;
+    const top = pane.getBoundingClientRect().top;
+    const heading = [...pane.querySelectorAll('h2')].find(
+      (h) => h.getBoundingClientRect().bottom > top
+    );
+    return heading?.textContent ?? '';
+  });
+
+test('switching the view keeps the place in the document', async ({ page }) => {
+  await newDocument(page);
+  await setText(page, sections(40));
+  await expect(visualPane(page).locator('h2')).toHaveCount(40);
+  await layout(page, 'Visual');
+  await page.getByTestId('visual-editor').evaluate((doc) => {
+    const pane = doc.parentElement ?? doc;
+    const h = [...pane.querySelectorAll('h2')][20];
+    pane.scrollTop += (h?.getBoundingClientRect().top ?? 0) - pane.getBoundingClientRect().top;
+  });
+  await expect.poll(() => headingAtTop(page)).toBe('Section 20');
+
+  const textTop = () =>
+    page.getByTestId('text-editor').evaluate((el) => {
+      const scroller = el.querySelector('.cm-scroller') ?? el;
+      const top = scroller.getBoundingClientRect().top;
+      return [...el.querySelectorAll('.cm-line')]
+        .filter((l) => l.getBoundingClientRect().bottom > top + 1)
+        .map((l) => l.textContent ?? '')
+        .find((line) => /\d/.test(line));
+    });
+  await layout(page, 'Markdown');
+  await expect.poll(textTop).toMatch(/\b(19|20)\b/);
+  await layout(page, 'Visual');
+  await expect.poll(() => headingAtTop(page)).toMatch(/Section (20|21)$/);
+  await layout(page, 'Split');
+  await expect.poll(textTop).toMatch(/\b(19|20)\b/);
+  await expect.poll(() => headingAtTop(page)).toMatch(/Section (20|21)$/);
+});
+
+test('undo stays within the document it was typed in', async ({ page }) => {
+  await newDocument(page);
+  await setText(page, 'first document\n');
+  await expect(visualPane(page)).toContainText('first document');
+  await page.keyboard.press('Alt+n');
+  await expect(visualPane(page)).not.toContainText('first document');
+  await setText(page, 'second document\n');
+  await expect(visualPane(page)).toContainText('second document');
+  for (const pane of [textPane(page), visualPane(page)]) {
+    await pane.click();
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ControlOrMeta+Z');
+    expect(await textContent(page)).not.toContain('first document');
+    await expect(visualPane(page)).not.toContainText('first document');
+  }
+});
+
+test('a <br> paragraph in the source survives a visual edit elsewhere', async ({ page }) => {
+  await newDocument(page);
+  await setText(page, 'one\n\n<br>\n\ntwo\n');
+  const visual = visualPane(page);
+  await expect(visual).toContainText('two');
+  await visual.locator('p', { hasText: 'two' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' more');
+  await expect.poll(() => textContent(page)).toBe('one\n\n<br>\n\ntwo more\n');
+});

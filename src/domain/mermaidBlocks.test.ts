@@ -44,4 +44,8 @@ describe('findMermaidBlocks', () => {
     const small = Math.max(time(40_000), 1);
     expect(time(80_000)).toBeLessThan(small * 6);
   });
+
+  it('knows the language in any case', () => {
+    expect(findMermaidBlocks('```Mermaid\nA\n```').map((b) => b.source)).toEqual(['A']);
+  });
 });

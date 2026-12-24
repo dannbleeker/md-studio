@@ -49,4 +49,10 @@ describe('keepSourceStyle and escaped brackets', () => {
   it('keeps a literal [x] at the start of a list item escaped, so it does not turn into a task', () => {
     expect(merge('- \\[x] a\n', '- \\[x] b\n')).toBe('- \\[x] b\n');
   });
+
+  it('keeps a <br> paragraph the user wrote when another block is edited', () => {
+    expect(merge('a\n\n<br>\n\nb\n\nc\n', 'a\n\n<br>\n\nb\n\nc edited\n')).toBe(
+      'a\n\n<br>\n\nb\n\nc edited\n'
+    );
+  });
 });

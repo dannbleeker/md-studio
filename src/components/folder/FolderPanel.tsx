@@ -109,12 +109,12 @@ function Tree({ nodes, expanded, current, tabbable, onKey, onActivate, depth = 0
 /** Notes that link to the open one, found by reading the folder's notes. */
 function LinkedFrom({ current }: { current: string | null }) {
   const notes = useFolder((s) => s.notes);
-  const [result, setResult] = useState<Backlinks | 'working' | null>(null);
+  const [result, setResult] = useState<Backlinks | 'working' | null>('working');
 
   useEffect(() => {
     const root = folderRoot();
     if (!root || !current) {
-      setResult(null);
+      setResult('working');
       return;
     }
     const controller = new AbortController();
@@ -140,7 +140,9 @@ function LinkedFrom({ current }: { current: string | null }) {
       <h3 className="outline-title">{t('folder.linkedFrom')}</h3>
       {!current ? (
         <p className="muted outline-empty">{t('folder.linkedFromOutside')}</p>
-      ) : result === 'working' || result === null ? (
+      ) : result === null ? (
+        <p className="muted outline-empty">{t('folder.linkedFromFailed')}</p>
+      ) : result === 'working' ? (
         <p className="muted outline-empty">{t('folder.linkedFromWorking')}</p>
       ) : result.paths.length === 0 ? (
         <p className="muted outline-empty">{t('folder.linkedFromNone')}</p>
@@ -175,6 +177,8 @@ export function FolderPanel() {
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [current, setCurrent] = useState<string | null>(null);
+  /** The note whose folders were last opened in the tree. */
+  const revealed = useRef<string | null>(null);
 
   // The open note's place in the folder follows tab switches and opens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `status` and `notes` say the folder changed.
@@ -183,6 +187,9 @@ export function FolderPanel() {
     void currentFolderPath().then((path) => {
       if (!live) return;
       setCurrent(path);
+      // Only when the open note changes: a refreshed list must not reopen what the user closed.
+      if (path === revealed.current) return;
+      revealed.current = path;
       if (path) setExpanded((open) => new Set([...open, ...ancestors(path)]));
     });
     return () => {

@@ -538,10 +538,11 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   md: 'text/markdown',
 };
 
-/** Bytes of a vault file for export. No object URL is made. */
+/** Bytes of a vault file for export; null when it is over `maxBytes`. No object URL is made. */
 export async function readAttachmentBytes(
   ctx: DocContext,
-  path: string
+  path: string,
+  maxBytes = Number.POSITIVE_INFINITY
 ): Promise<{ bytes: Uint8Array; type: string } | null> {
   const g = await gate(ctx);
   if (!g.ok) return null;
@@ -549,6 +550,7 @@ export async function readAttachmentBytes(
   if (!handle) return null;
   try {
     const file = await limited(() => handle.getFile());
+    if (file.size > maxBytes) return null;
     return {
       bytes: new Uint8Array(await file.arrayBuffer()),
       type: file.type || MIME_BY_EXTENSION[extOf(path)] || 'application/octet-stream',

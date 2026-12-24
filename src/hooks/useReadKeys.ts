@@ -6,7 +6,7 @@ import { useStore } from '@/store';
 import { useUiStore } from '@/store/ui';
 
 /** Where a typed letter belongs to the page, not to Read view. */
-const typesText = (target: EventTarget | null): boolean =>
+export const typesText = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.closest('input, textarea, select, [contenteditable="true"], .cm-editor') !== null ||
     target.isContentEditable);

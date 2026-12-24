@@ -32,7 +32,8 @@ const NOT_APP_KEYS = new Set(['#', 'Ctrl+P']);
 /** A KeyboardEvent for a hint such as "Ctrl+Shift+S", "Alt+PageDown" or "Ctrl+,". */
 function keyFor(hint: string): KeyboardEvent {
   const parts = hint.split('+');
-  const key = parts.at(-1) ?? '';
+  const last = parts.at(-1) ?? '';
+  const key = /^(?:Left|Right)$/.test(last) ? `Arrow${last}` : last;
   const code = /^[A-Z]$/.test(key)
     ? `Key${key}`
     : /^\d$/.test(key)
@@ -63,6 +64,8 @@ function effect() {
   const calls = Object.entries(actions)
     .filter(([, fn]) => vi.isMockFunction(fn) && fn.mock.calls.length > 0)
     .map(([name, fn]) => [name, (fn as ReturnType<typeof vi.fn>).mock.calls.map(withoutDefaults)]);
+  for (const [name, fn] of Object.entries({ goBack, goForward }))
+    if (vi.mocked(fn).mock.calls.length > 0) calls.push([name, [[]]]);
   const { viewMode, settings } = useStore.getState();
   const { settingsOpen, paletteOpen, exportOpen, findOpen, findWithReplace } =
     useUiStore.getState();
@@ -205,6 +208,26 @@ describe('Alt+Left and Alt+Right', () => {
     expect(goForward).toHaveBeenCalledTimes(1);
   });
 
+  it('leave Option+arrow to the cursor where text is typed on a Mac', () => {
+    vi.stubGlobal('navigator', { ...navigator, platform: 'MacIntel', userAgent: 'Macintosh' });
+    const input = document.createElement('textarea');
+    document.body.append(input);
+    const { unmount } = renderHook(() => useShortcuts());
+    const event = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(event);
+    unmount();
+    input.remove();
+    vi.unstubAllGlobals();
+    expect(event.defaultPrevented).toBe(false);
+    expect(goBack).not.toHaveBeenCalled();
+  });
+
   it('leave Shift+Alt (word selection) and the start screen alone', () => {
     expect(press('ArrowLeft', { shiftKey: true })).toBe(false);
     useStore.getState().setScreen('start');
@@ -224,6 +247,49 @@ describe('Alt+Left and Alt+Right', () => {
     document.body.innerHTML = '';
     expect(goBack).not.toHaveBeenCalled();
     expect(vi.mocked(actions.closeTab)).not.toHaveBeenCalled();
+  });
+});
+
+describe('keys that must not act', () => {
+  beforeEach(() => fresh());
+
+  const press = (init: KeyboardEventInit) => {
+    const { unmount } = renderHook(() => useShortcuts());
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    window.dispatchEvent(event);
+    unmount();
+    return event.defaultPrevented;
+  };
+
+  it('AltGr (Ctrl+Alt) types a character, it is not Ctrl', () => {
+    expect(press({ key: 'ś', code: 'KeyS', ctrlKey: true, altKey: true })).toBe(false);
+    expect(press({ key: 'n', code: 'KeyN', ctrlKey: true, altKey: true })).toBe(false);
+    expect(vi.mocked(actions.saveDocument)).not.toHaveBeenCalled();
+    expect(vi.mocked(actions.newDocument)).not.toHaveBeenCalled();
+  });
+
+  it('a held key acts once, and the browser never gets the repeats', () => {
+    for (const init of [
+      { key: 's', code: 'KeyS', ctrlKey: true },
+      { key: 'o', code: 'KeyO', ctrlKey: true },
+      { key: 'n', code: 'KeyN', altKey: true },
+      { key: 'w', code: 'KeyW', altKey: true },
+    ])
+      expect(press({ ...init, repeat: true })).toBe(true);
+    const { saveDocument, openDocument, newDocument, closeTab } = actions;
+    for (const action of [saveDocument, openDocument, newDocument, closeTab])
+      expect(vi.mocked(action)).not.toHaveBeenCalled();
+  });
+
+  it('the start screen leaves the hidden document alone, and keeps Ctrl+S from the browser', () => {
+    useStore.getState().setScreen('start');
+    const { viewMode } = useStore.getState();
+    expect(press({ key: 's', code: 'KeyS', ctrlKey: true })).toBe(true);
+    expect(press({ key: 'w', code: 'KeyW', altKey: true })).toBe(false);
+    expect(press({ key: '4', code: 'Digit4', ctrlKey: true })).toBe(false);
+    expect(vi.mocked(actions.saveDocument)).not.toHaveBeenCalled();
+    expect(vi.mocked(actions.closeTab)).not.toHaveBeenCalled();
+    expect(useStore.getState().viewMode).toBe(viewMode);
   });
 });
 

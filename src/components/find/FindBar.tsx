@@ -37,6 +37,24 @@ export function FindBar() {
     setInfo(engine ? engine.apply(options) : EMPTY);
   }, [options, target]);
 
+  // The text under the bar changes too: by typing, by a replace that syncs back, or because
+  // another tab is shown (whose editor state starts without a query).
+  const markdown = useStore((s) => s.doc.markdown);
+  const loadId = useStore((s) => s.loadId);
+  const applied = useRef({ markdown, loadId, options });
+  applied.current.options = options;
+  useEffect(() => {
+    if (applied.current.markdown === markdown && applied.current.loadId === loadId) return;
+    applied.current.markdown = markdown;
+    applied.current.loadId = loadId;
+    // After the visual pane has taken the text (it waits 150 ms).
+    const timer = setTimeout(() => {
+      const engine = engineFor(target);
+      setInfo(engine ? engine.apply(applied.current.options) : EMPTY);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [markdown, loadId, target]);
+
   // Clear highlights in both panes when the bar closes.
   useEffect(
     () => () => {
@@ -89,7 +107,8 @@ export function FindBar() {
       aria-label={t('find.title')}
       // Escape closes from anywhere in the bar, e.g. after clicking Replace all.
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        // Escape while an IME is composing cancels the composition only.
+        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
           e.preventDefault();
           close();
         }

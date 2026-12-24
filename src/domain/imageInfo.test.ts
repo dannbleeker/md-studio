@@ -21,6 +21,15 @@ describe('imageInfo', () => {
     });
   });
 
+  it('reads a JPEG with fill bytes before a marker', () => {
+    const frame = [0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0xe0, 0x02, 0x80, 3, 0, 0, 0, 0, 0, 0, 0];
+    expect(imageInfo(bytes(0xff, 0xd8, 0xff, 0xff, 0xff, ...frame, 0, 0, 0))).toEqual({
+      type: 'jpg',
+      width: 640,
+      height: 480,
+    });
+  });
+
   it('finds the JPEG frame after other segments', () => {
     const jpeg = bytes(
       0xff,

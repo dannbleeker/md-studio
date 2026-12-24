@@ -101,7 +101,7 @@ docs/guide/    the practitioner book (CC BY-NC 4.0)
   Milkdown's listener skips such transactions, so nothing echoes back and the
   user's source formatting is never rewritten by a text-side edit.
 - **Documents too deep to parse:** `domain/nesting.ts` flags nesting far
-  beyond real documents (brackets, quotes, emphasis runs). Such a document
+  beyond real documents (brackets, quotes, lists, emphasis runs). Such a document
   is never parsed: the visual pane goes inert with a notice, and TextPane
   drops its language compartment (off in the same transaction, back on in
   a later one). A parse that still throws rebuilds the visual pane empty
@@ -155,8 +155,9 @@ that keep it safe:
   (`configureEmbedStringify` delegates to Milkdown's handler); keep that
   differential test green.
 - **One code-region detector** (`domain/codeRegions.ts`) serves the
-  scanner, export and the banner, so they agree with the visual pane on
-  what is code. Do not add a second fence or code-span scanner.
+  scanner, export, the banner and the headings (`headingSpans`), so they
+  agree with the visual pane on what is code and what is a heading. Do not
+  add a second fence, block or code-span scanner.
 - **Async lives in the node views.** Resolving a file, reading a note or
   loading media never touches the document. Views defer work until they
   scroll into view (`IntersectionObserver`), and print flushes it

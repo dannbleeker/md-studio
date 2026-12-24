@@ -58,7 +58,7 @@ to:
   off by default, because a web image tells its server your IP address and
   when the document was opened. Allowed images load without a referrer.
 - **Hostile documents** nested too deeply for the Markdown parsers
-  (hundreds of nested brackets, quotes or emphasis markers, far beyond any
+  (hundreds of nested brackets, quotes, lists or emphasis markers, far beyond any
   real document) can't stall or take down the editor. Such a document is
   never parsed: the visual pane goes inert and says so, the Markdown pane
   shows it as plain text without highlighting, and both come back once the

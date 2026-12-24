@@ -39,4 +39,18 @@ describe('tooDeeplyNested', () => {
     expect(tooDeeplyNested(chunks)).toBe(true);
     expect(tooDeeplyNested(['[', '\n', '\n', '['])).toBe(false);
   });
+
+  it('catches lists nested on one line, or by indentation', () => {
+    for (const marker of ['- ', '* ', '+\t', '1. ', '12) ', '- > '])
+      expect(deep(`${marker.repeat(NESTING_LIMIT + 1)}x`)).toBe(true);
+    const steps = (n: number) =>
+      Array.from({ length: n }, (_, i) => `${'  '.repeat(i)}- x`).join('\n');
+    expect(deep(steps(NESTING_LIMIT + 1))).toBe(true);
+    expect(deep(steps(40))).toBe(false);
+    // Text, not markers.
+    expect(deep('-'.repeat(2000))).toBe(false);
+    expect(deep(`x ${'- '.repeat(2000)}`)).toBe(false);
+    expect(deep(`${' '.repeat(2000)}x`)).toBe(false);
+    expect(deep('- a\n'.repeat(2000))).toBe(false);
+  });
 });

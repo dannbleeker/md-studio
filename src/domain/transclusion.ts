@@ -9,10 +9,11 @@
  * level, so a heading hidden in a quote doesn't cut a section short either.
  */
 
+import { HTML_BLOCK } from './codeRegions';
 import { unescapeMarkdownText } from './embeds';
 import { closesFence, openFence } from './fences';
 import { frontMatterEnd, frontMatterLines } from './frontMatter';
-import { findHeadings, type Heading, HTML_BLOCK } from './headings';
+import { findHeadings, type Heading } from './headings';
 
 /** How deep embeds may nest. The host note is depth 0. */
 export const MAX_TRANSCLUSION_DEPTH = 3;

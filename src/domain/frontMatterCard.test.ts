@@ -27,6 +27,19 @@ describe('parseFrontMatterCard', () => {
     ]);
   });
 
+  it('reads the list forms YAML allows', () => {
+    const tags = (text: string) => parseFrontMatterCard(text)?.tags;
+    expect(tags('tags:\n- one\n- two\ntitle: x')).toEqual(['one', 'two']);
+    expect(tags('tags: ["a, b", c] # both')).toEqual(['a, b', 'c']);
+    expect(tags("tags: ['it''s', d]")).toEqual(["it's", 'd']);
+    expect(tags('tags: # mine\n  - one')).toEqual(['one']);
+    expect(tags("tags: [don't, won't]")).toEqual(["don't", "won't"]);
+  });
+
+  it('drops a comment after a quoted value', () => {
+    expect(parseFrontMatterCard('title: "A # B" # note')?.title).toBe('A # B');
+  });
+
   it('leaves out block scalars, maps and empty values', () => {
     expect(parseFrontMatterCard('summary: |\n  long\nmeta: {a: 1}\nempty:\n')).toBeNull();
   });

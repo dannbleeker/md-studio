@@ -58,7 +58,9 @@ export function frontMatterForExport(markdown: string, include: boolean): string
     .replace(/\r?\n$/, '');
   if (!include || yaml.trim() === '') return rest;
   // Longer than any backtick run inside, so nothing in the YAML closes it.
-  const longest = Math.max(0, ...(yaml.match(/`+/g) ?? []).map((run) => run.length));
+  // (A loop: spreading a long list of runs into Math.max overflows the stack.)
+  let longest = 0;
+  for (const run of yaml.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
   const fence = '`'.repeat(Math.max(3, longest + 1));
   return `${fence}yaml\n${yaml}\n${fence}\n\n${rest}`;
 }
@@ -72,12 +74,13 @@ export function frontMatterForExport(markdown: string, include: boolean): string
 export function frontMatterTitle(markdown: string): string {
   const end = frontMatterEnd(markdown);
   if (end < 0) return '';
-  const match = /^title:[ \t]*(.*?)[ \t]*\r?$/m.exec(markdown.slice(0, end));
-  const value = match?.[1] ?? '';
+  // Trimmed afterwards: a lazy group between blanks backtracks quadratically on a long run of them.
+  const value = (/^title:(.*)$/m.exec(markdown.slice(0, end))?.[1] ?? '').trim();
   if (value.startsWith('#') || /^[|>][-+0-9]*(?:[ \t]+#.*)?$/.test(value)) return '';
   const double = /^"((?:[^"\\]|\\.)*)"/.exec(value);
   if (double) return (double[1] ?? '').replace(/\\(["\\/])/g, '$1').trim();
   const single = /^'((?:[^']|'')*)'/.exec(value);
   if (single) return (single[1] ?? '').replace(/''/g, "'").trim();
-  return value.replace(/[ \t]+#.*$/, '').trim();
+  const comment = value.search(/[ \t]#/);
+  return (comment < 0 ? value : value.slice(0, comment)).trim();
 }

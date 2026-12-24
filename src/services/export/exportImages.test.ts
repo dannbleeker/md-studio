@@ -69,7 +69,7 @@ describe('loadExportImages', () => {
       ctx,
       { attachments }
     );
-    expect(read).toHaveBeenCalledWith(ctx, 'img/a b%.png');
+    expect(read).toHaveBeenCalledWith(ctx, 'img/a b%.png', 32 * 1024 * 1024);
     expect(images.get(href)).toMatchObject({ type: 'png', displayWidth: 300, displayHeight: 200 });
     const half = images.get('attachment:img/a%20b%25.png#size=50');
     expect(half).toMatchObject({ displayWidth: 50 });

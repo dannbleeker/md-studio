@@ -76,7 +76,11 @@ function Button({
       // mousedown, not click: the visual pane keeps its selection and focus.
       onMouseDown={(e) => {
         e.preventDefault();
-        onRun();
+        if (e.button === 0) onRun();
+      }}
+      // A screen reader presses a button with a click alone (detail 0): no mousedown, no key.
+      onClick={(e) => {
+        if (e.detail === 0) onRun();
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -114,7 +118,8 @@ export function FormatToolbar() {
       >
         {f.block < 0 ? <option value="">{t('format.other')}</option> : null}
         <option value="0">{t('format.paragraph')}</option>
-        {[1, 2, 3, 4].map((level) => (
+        {/* 5 and 6 are rare enough to show only when the cursor is in one. */}
+        {[1, 2, 3, 4, ...(f.block > 4 ? [f.block] : [])].map((level) => (
           <option key={level} value={level}>
             {t('format.heading', { level: String(level) })}
           </option>
@@ -151,7 +156,10 @@ export function FormatToolbar() {
         // mousedown, not click: the visual pane keeps its selection and focus.
         onMouseDown={(e) => {
           e.preventDefault();
-          setMore(!opened);
+          if (e.button === 0) setMore(!opened);
+        }}
+        onClick={(e) => {
+          if (e.detail === 0) setMore(!opened);
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {

@@ -38,7 +38,8 @@ interface Box {
 }
 
 type Leaf =
-  | { kind: 'para'; segs: Seg[] }
+  /** `line`: the 0-based line (from the scan's start) of the first segment. */
+  | { kind: 'para'; segs: Seg[]; line: number }
   | { kind: 'table' }
   | { kind: 'fence'; fence: string }
   | { kind: 'indented' }
@@ -51,6 +52,7 @@ const MAX_INLINE_HTML = 2048;
 const OPEN_TAG =
   '<[A-Za-z][A-Za-z0-9-]*(?:\\s+[a-zA-Z_:][a-zA-Z0-9:._-]*(?:\\s*=\\s*(?:[^"\'=<>`\\x00-\\x20]+|\'[^\']*\'|"[^"]*"))?)*\\s*/?>';
 const CLOSE_TAG = '</[A-Za-z][A-Za-z0-9-]*\\s*>';
+/** Tag names that start an HTML block wherever they stand (CommonMark type 6). */
 const BLOCK_NAMES =
   'address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul';
 
@@ -64,6 +66,11 @@ const HTML_START = [
   new RegExp(`^</?(?:${BLOCK_NAMES})(?:\\s|/?>|$)`, 'i'),
   new RegExp(`^(?:${OPEN_TAG}|${CLOSE_TAG})\\s*$`),
 ];
+/** Starts an HTML block (types 1, 2 and 6): its lines aren't Markdown. */
+export const HTML_BLOCK = new RegExp(
+  `^ {0,3}<(?:!--|/?(?:${BLOCK_NAMES}|pre|script|style|textarea)(?:[\\s/>]|$))`,
+  'i'
+);
 const HTML_END = [/<\/(?:script|pre|textarea|style)>/i, /-->/, /\?>/, />/, /\]\]>/];
 
 // Raw HTML and autolinks bind as tightly as code spans, so a backtick inside one is not a span.
@@ -182,13 +189,38 @@ function addBlock(out: CodeRange[], start: number, end: number): void {
   else out.push({ start, end, block: true });
 }
 
+/** A heading outside every quote, list item and footnote, as offsets into the text. */
+export interface HeadingSpan {
+  /** 0-based line of the heading's first text line, counted from where the scan started. */
+  line: number;
+  level: number;
+  /** The heading's text lines: the whole line for `# x`, the paragraph's lines for an underlined one. */
+  segs: readonly Seg[];
+}
+
 /**
  * Code ranges of `text` in document order, from line start `from` on. Block
  * ranges cover whole lines, container markers included. Raw HTML blocks are
  * not code but do keep a fence-like line inside them from opening a fence.
  */
 export function codeRanges(text: string, from = 0): CodeRange[] {
+  return scanBlocks(text, from, null);
+}
+
+/** The top-level headings of `text`, from line start `from` on, by the same block rules. */
+export function headingSpans(text: string, from = 0): HeadingSpan[] {
+  const headings: HeadingSpan[] = [];
+  scanBlocks(text, from, headings);
+  return headings;
+}
+
+/** One pass over the blocks: collects the headings when given a list for them, the code otherwise. */
+function scanBlocks(text: string, from: number, headings: HeadingSpan[] | null): CodeRange[] {
   const out: CodeRange[] = [];
+  const inline = (segs: readonly Seg[]) => {
+    if (headings === null) inlineSpans(text, segs, out);
+  };
+  let lineIndex = -1;
   const stack: Box[] = [];
   let leaf: Leaf | null = null;
   // The cursor in the current line: offset, column (tabs to multiples of four) and line end.
@@ -201,7 +233,7 @@ export function codeRanges(text: string, from = 0): CodeRange[] {
   // Closures assign `leaf`, so reads go through here to keep its declared type.
   const tipOf = (): Leaf | null => leaf;
   const endLeaf = () => {
-    if (leaf?.kind === 'para') inlineSpans(text, leaf.segs, out);
+    if (leaf?.kind === 'para') inline(leaf.segs);
     leaf = null;
   };
   const nonspace = () => {
@@ -236,17 +268,20 @@ export function codeRanges(text: string, from = 0): CodeRange[] {
     }
   };
   const spaceAt = (i: number) => i < end && (text.charCodeAt(i) === 32 || text.charCodeAt(i) === 9);
+  const isDefinition = ([s, e]: Seg) => DEFINITION.test(text.slice(s, e).trimEnd());
   const fill = () => {
     const box = stack.at(-1);
     if (box) box.filled = true;
   };
   const row = (s: number, e: number) => {
-    for (const cell of cellsOf(text.slice(s, e), s)) inlineSpans(text, [cell], out);
+    if (headings !== null) return;
+    for (const cell of cellsOf(text.slice(s, e), s)) inline([cell]);
   };
 
   for (let pos = from; pos < text.length; ) {
     const nl = text.indexOf('\n', pos);
     const lineStart = pos;
+    lineIndex++;
     pos = nl < 0 ? text.length + 1 : nl + 1;
     end = nl < 0 ? text.length : nl;
     if (end > lineStart && text[end - 1] === '\r') end--;
@@ -327,10 +362,13 @@ export function codeRanges(text: string, from = 0): CodeRange[] {
         if (spaceAt(off)) advance(1);
         continue;
       }
-      if (/^#{1,6}(?:[ \t]|$)/.test(rest)) {
+      const atx = /^(#{1,6})(?:[ \t]|$)/.exec(rest)?.[1];
+      if (atx) {
         open();
         fill();
-        inlineSpans(text, [[ni, end]], out);
+        if (stack.length === 0)
+          headings?.push({ line: lineIndex, level: atx.length, segs: [[ni, end]] });
+        inline([[ni, end]]);
         done = true;
         break;
       }
@@ -361,12 +399,16 @@ export function codeRanges(text: string, from = 0): CodeRange[] {
         }
       }
       const para = tipOf();
-      if (
-        para?.kind === 'para' &&
-        carry &&
-        SETEXT.test(rest) &&
-        !para.segs.every(([s, e]) => DEFINITION.test(text.slice(s, e).trimEnd()))
-      ) {
+      if (para?.kind === 'para' && carry && SETEXT.test(rest) && !para.segs.every(isDefinition)) {
+        if (headings && stack.length === 0) {
+          // Reference definitions above the text are not part of the heading.
+          const first = para.segs.findIndex((seg) => !isDefinition(seg));
+          headings.push({
+            line: para.line + first,
+            level: rest.startsWith('=') ? 1 : 2,
+            segs: para.segs.slice(first),
+          });
+        }
         endLeaf();
         done = true;
         break;
@@ -442,14 +484,13 @@ export function codeRanges(text: string, from = 0): CodeRange[] {
     else {
       open();
       fill();
-      leaf = { kind: 'para', segs: [[ni, end]] };
+      leaf = { kind: 'para', segs: [[ni, end]], line: lineIndex };
     }
   }
   endLeaf();
   return out;
 }
 
-/** Whether `pos` lies in one of `ranges` (sorted, disjoint, as `codeRanges` returns them). */
 /**
  * The items (wiki tokens, image links) that do not start in code, given the
  * end of the front matter (-1 for none): one scan, then a lookup per item.
@@ -464,6 +505,7 @@ export function outsideCode<T extends { start: number }>(
   return items.filter((item) => !inCode(code, item.start));
 }
 
+/** Whether `pos` lies in one of `ranges` (sorted, disjoint, as `codeRanges` returns them). */
 export function inCode(ranges: readonly CodeRange[], pos: number): boolean {
   let lo = 0;
   let hi = ranges.length;
