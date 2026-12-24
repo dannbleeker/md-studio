@@ -251,7 +251,11 @@ export async function saveDocument(saveAs = false): Promise<void> {
 async function save(saveAs: boolean): Promise<boolean> {
   // The handle may still be on its way from IndexedDB, or never have been asked for: another
   // window's Save As changes which file this tab belongs to.
-  await (pendingRestore ?? restoreDocumentHandle()).catch(() => {});
+  const { activeTabId: asked } = useStore.getState();
+  await pendingRestore?.catch(() => {});
+  await restoreDocumentHandle().catch(() => {});
+  // Another tab was shown meanwhile: its document is not the one to save.
+  if (useStore.getState().activeTabId !== asked) return false;
   // Land the visual pane's pending edits, then pin what this save writes
   // and which tab it belongs to.
   flushEditors();

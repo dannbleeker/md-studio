@@ -1,3 +1,6 @@
+import { mayLoadFromWeb } from '@/domain/diagramSources';
+import { useStore } from '@/store';
+
 /**
  * Draws Mermaid diagrams, for Read view and for exports. Mermaid is large and loads only when
  * a document has a diagram. Its strict security level removes scripts and
@@ -34,7 +37,7 @@ const keyOf = (source: string, dark: boolean) => `${dark ? 'd' : 'l'}\0${source}
 
 /** A diagram already drawn this session, for a first frame with no wait. */
 export const peekDiagram = (source: string, dark: boolean): Drawn | null =>
-  drawn.get(keyOf(source, dark)) ?? null;
+  blocked(source) ? null : (drawn.get(keyOf(source, dark)) ?? null);
 
 /** The size the drawing wants, from its viewBox. */
 export function sizeOf(svg: string): { width: number; height: number } | null {
@@ -46,7 +49,16 @@ export function sizeOf(svg: string): { width: number; height: number } | null {
     : null;
 }
 
+/** A diagram that would load something from the web, while the setting for web images is off. */
+export class DiagramBlocked extends Error {}
+
+const blocked = (source: string): boolean =>
+  !useStore.getState().settings.webImages && mayLoadFromWeb(source);
+
+/** Rejects with `DiagramBlocked`, or with Mermaid's own error for a source it cannot read. */
 export function drawDiagram(source: string, dark: boolean): Promise<Drawn> {
+  // Before the cache, so the setting means the same whatever was drawn earlier.
+  if (blocked(source)) return Promise.reject(new DiagramBlocked());
   const key = keyOf(source, dark);
   const known = drawn.get(key);
   if (known) return Promise.resolve(known);

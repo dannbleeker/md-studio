@@ -221,6 +221,9 @@ that keep it safe:
   chunks are named `diagram-` by `vite.config.ts` (`DIAGRAM_PACKAGES`) and
   cached at runtime. Check `precache N entries` in the build output after a
   dependency change. Diagrams go through an `<img>` data URL.
+  Mermaid draws in the live page first, where an image or a style can load from
+  the web, so `drawDiagram` refuses such a source while web images are off
+  (`domain/diagramSources.ts`). Never call Mermaid around it.
 - **Folder mode** reuses the attachments scan: the folder is stored as the
   vault folder `dir:folder-mode`, so notes opened from it adopt it
   (`adoptKnownRoot`). `pruneHandles` keeps `FOLDER_OWNER`. `services/folder`

@@ -69,4 +69,19 @@ describe('parseFrontMatterCard', () => {
     const large = time(40_000);
     expect(large).toBeLessThan(small * 6);
   });
+
+  it('leaves out a list written over several lines', () => {
+    expect(parseFrontMatterCard('tags: [a,\n  b]')).toBeNull();
+  });
+
+  it('reads a long inline list in linear time', { tags: ['stress'] }, () => {
+    const time = (n: number) => {
+      const yaml = `tags: [${' '.repeat(n)}'x${"''".repeat(n)}, b]`;
+      const t0 = performance.now();
+      for (let i = 0; i < 10; i++) parseFrontMatterCard(yaml);
+      return performance.now() - t0;
+    };
+    time(10_000);
+    expect(time(100_000)).toBeLessThan(time(50_000) * 3 + 20);
+  });
 });

@@ -54,21 +54,29 @@ function splitInline(text: string): string[] | null {
   if (!text.startsWith('[')) return null;
   const items: string[] = [];
   let from = 1;
+  // Only blanks so far in this item: a quote here opens a quoted one, later it is an apostrophe.
+  let empty = true;
   for (let i = 1; i < text.length; i++) {
     const ch = text[i];
-    if ((ch === "'" || ch === '"') && text.slice(from, i).trim() === '') {
-      const end = quoteEnd(text, i);
-      if (end > 0) i = end - 1;
+    if (ch !== ',' && ch !== ']') {
+      if (empty && (ch === "'" || ch === '"')) {
+        const end = quoteEnd(text, i);
+        if (end > 0) i = end - 1;
+      }
+      if (ch !== ' ' && ch !== '\t') empty = false;
       continue;
     }
-    if (ch !== ',' && ch !== ']') continue;
     items.push(unquote(text.slice(from, i)));
     from = i + 1;
+    empty = true;
     if (ch === ']')
       return /^\s*(?:#.*)?$/.test(text.slice(from)) ? items.filter((item) => item !== '') : null;
   }
   return null;
 }
+
+/** A `[` list that goes on over the next lines: too much YAML for a card. */
+const isOpenList = (value: string): boolean => value.startsWith('[') && !value.includes(']');
 
 /** Null when the block holds nothing worth a card. */
 export function parseFrontMatterCard(yaml: string): FrontMatterCard | null {
@@ -93,7 +101,7 @@ export function parseFrontMatterCard(yaml: string): FrontMatterCard | null {
       }
     } else if (inline) {
       values = inline;
-    } else if (/^[|>][-+0-9]*(?:\s+#.*)?$/.test(rest) || rest.startsWith('{')) {
+    } else if (/^[|>][-+0-9]*(?:\s+#.*)?$/.test(rest) || rest.startsWith('{') || isOpenList(rest)) {
       continue;
     } else {
       values = [unquote(rest)];

@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { drawDiagram, peekDiagram } from '@/services/mermaid';
+import { DiagramBlocked, drawDiagram, peekDiagram } from '@/services/mermaid';
 
 /** Whether the page is drawn dark: the sepia page is light whatever the app's theme. */
 export function pageIsDark(): boolean {
@@ -37,8 +37,10 @@ export function diagramElement(source: string): HTMLElement {
   box.textContent = t('read.diagramDrawing');
   drawDiagram(source, dark).then(
     (done) => show(box, done.src, done.width),
-    () => {
-      box.textContent = t('read.diagramFailed');
+    (error: unknown) => {
+      box.textContent = t(
+        error instanceof DiagramBlocked ? 'read.diagramBlocked' : 'read.diagramFailed'
+      );
       box.classList.add('is-error');
     }
   );

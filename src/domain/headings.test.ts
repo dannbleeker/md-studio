@@ -105,11 +105,16 @@ describe('findHeadings', () => {
   });
 
   it('reads headings in linear time', { tags: ['stress'] }, () => {
+    // The best of a few runs: one garbage collection would double a single short one.
     const time = (n: number) => {
       const md = '# a\n\npara `x\n\n- item\n  - more\n\ntext\n---\n'.repeat(n);
-      const t0 = performance.now();
-      expect(findHeadings(md)).toHaveLength(2 * n);
-      return performance.now() - t0;
+      let best = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < 5; i++) {
+        const t0 = performance.now();
+        expect(findHeadings(md)).toHaveLength(2 * n);
+        best = Math.min(best, performance.now() - t0);
+      }
+      return best;
     };
     time(1000);
     expect(time(8000)).toBeLessThan(time(4000) * 3 + 50);

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Privacy: diagrams follow the web images setting.** Mermaid builds a
+  drawing in the page before it becomes a picture, so an image shape, a
+  `url(...)` in a style or an `<img>` in a label contacted its server although
+  web images were off. Such a diagram is now not drawn until the setting allows
+  web images; its source is shown with a note saying why
+  (`domain/diagramSources.ts`, an e2e test records every request).
+- **Bug hunt, round 2.** Section links work in an exported web page: heading
+  ids there now follow the same rule as the links Read view copies
+  (`Ærø & Co` is `#ærø--co`, as on GitHub, and `_` is kept). A tab switch right
+  after Ctrl+S can no longer save the wrong tab, and restoring formulas that
+  could not be drawn in an export takes linear time.
+
 - **Bug hunt, round 1: text and files.**
   - A `<br>` paragraph in the source is no longer deleted by a visual edit
     elsewhere (`emptyLines.ts`, `ownMarkers`), and a formula longer than 5,000

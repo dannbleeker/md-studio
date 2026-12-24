@@ -269,6 +269,8 @@ export const en = {
   'read.copyLink': 'Copy a link to this section',
   'read.diagram': 'Diagram',
   'read.diagramDrawing': 'Drawing the diagram…',
+  'read.diagramBlocked':
+    'Not drawn: this diagram can load images from the web, which Settings has turned off. The source is shown below.',
   'read.diagramFailed': 'Could not draw this diagram. The source is shown below.',
   'read.linkCopied': 'Copied a link to the section',
   'read.preview.missing': 'This note could not be read.',

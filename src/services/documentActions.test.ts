@@ -397,6 +397,20 @@ describe('saves that take a while', () => {
     expect(h.content).toBe('theirs');
   });
 
+  it('does not save the next tab when the switch beats the file handle', async () => {
+    const b = fakeHandle('b.md', 'B');
+    useStore.getState().loadDocument(createDocument('A', 'a.md'), null, 'id-gone');
+    const tabA = useStore.getState().activeTabId;
+    useStore.getState().loadDocument(createDocument('B', 'b.md'), b, 'id-b');
+    useStore.getState().setMarkdown('B unsaved', 'text');
+    const tabB = useStore.getState().activeTabId;
+    await switchTab(tabA);
+    const saving = saveDocument();
+    await switchTab(tabB);
+    await saving;
+    expect(b.content).toBe('B');
+  });
+
   it('records the save on the tab it started in, even after a tab switch', async () => {
     const { h, release } = slowHandle('a.md', 'A');
     useStore.getState().loadDocument(createDocument('A', 'a.md'), h, 'id-a');

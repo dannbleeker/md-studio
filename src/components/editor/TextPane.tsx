@@ -68,7 +68,7 @@ const guardNesting = EditorState.transactionExtender.of((tr) =>
  * Only an edit that inserts or removes one of these can deepen the
  * nesting, so ordinary typing skips the whole-document scan.
  */
-const NESTING_CHARS = /[[\]>*_\n\\]/;
+const NESTING_CHARS = /[[\]>*_\n\\+.)-]/;
 function touchesNesting(tr: Transaction): boolean {
   let touched = false;
   tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
