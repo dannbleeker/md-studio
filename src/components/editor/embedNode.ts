@@ -6,7 +6,7 @@ import { Plugin, TextSelection, type Transaction } from '@milkdown/kit/prose/sta
 import { StepMap } from '@milkdown/kit/prose/transform';
 import type { RemarkPlugin } from '@milkdown/kit/transformer';
 import { $nodeSchema, $prose } from '@milkdown/kit/utils';
-import { EMBED_NODE_NAME, findWikiRefs, parseWikiRef } from '@/domain/embeds';
+import { EMBED_NODE_NAME, findWikiRefs, parseWikiRef, type WikiRef } from '@/domain/embeds';
 import { parseMathToken } from '@/domain/math';
 
 /** mdast type of a token found by `remarkEmbeds`; custom so real inline HTML is never touched. */
@@ -386,8 +386,13 @@ function applyFixes(tr: Transaction, fixes: Fix[]): void {
         content.push(fix.node);
         cursor = fix.to;
       }
-      if (cursor < end) content.push(cursor > start ? child.cut(cursor - start) : child);
-      cursor = Math.max(cursor, end);
+      // The text behind the last fix is outside the span, and stays where it is.
+      const stop = Math.min(end, last.to);
+      if (cursor < stop)
+        content.push(
+          cursor > start || stop < end ? child.cut(cursor - start, stop - start) : child
+        );
+      cursor = Math.max(cursor, stop);
     });
     tr.replaceWith(first.from, last.to, content);
   }
@@ -441,18 +446,45 @@ const placed = (node: MdNode): boolean =>
   typeof node.position?.start?.offset === 'number' && typeof node.position.end?.offset === 'number';
 
 /**
+ * Which of the `total` tokens in the text read from `source` are escaped there
+ * (`\\[[Note]]`), so only look like one of `refs`, by their order. Null when the two
+ * cannot be lined up.
+ */
+function escapedTokens(source: string, refs: WikiRef[], total: number): Set<number> | null {
+  // The text as it reads without the escapes, and where each character stood. A literal
+  // backslash is blanked, as it is for the values.
+  let plain = '';
+  const origin: number[] = [];
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === '\\' && /[!-/:-@[-`{-~]/.test(source[i + 1] ?? '')) i++;
+    origin.push(i);
+    plain += source[i] === '\\' ? '\u0000' : source[i];
+  }
+  const tokens = findWikiRefs(plain, SCAN);
+  if (tokens.length !== total) return null;
+  const real = new Set(refs.map((ref) => (ref.embed ? ref.start + 1 : ref.start)));
+  const escaped = new Set<number>();
+  tokens.forEach((token, nth) => {
+    const at = origin[token.embed ? token.start + 1 : token.start];
+    if (at === undefined || !real.has(at)) escaped.add(nth);
+  });
+  return total - escaped.size === refs.length ? escaped : null;
+}
+
+/**
  * The pieces each of `texts` becomes (null to leave a node alone), or null for all of
  * them. `lo`..`hi` is the source the nodes were read from. That slice only locates
  * tokens (it still has escapes such as a backslash before a pipe in a table cell);
  * every piece of plain text comes from the nodes' own values, so blockquote markers,
  * list indentation, line endings and entities in the source cannot leak into the
- * document. The values' tokens are paired with the source's by order. Any
- * disagreement (a different token count: an escaped token in the source looks like a
- * real one in the value) leaves all of them as text, which is always safe: the token
- * is then plain text, as it was before this existed.
+ * document. The values' tokens are paired with the source's by order,
+ * leaving out those that are escaped in the source (`escapedTokens`). Any other
+ * disagreement leaves all of them as text, which is always safe: the token is then
+ * plain text, as it was before this existed.
  */
 function splitTexts(texts: MdNode[], source: string, lo: number, hi: number): MdNode[][] | null {
-  const refs = findWikiRefs(source.slice(lo, hi), SCAN);
+  const slice = source.slice(lo, hi);
+  const refs = findWikiRefs(slice, SCAN);
   if (refs.length === 0) return null;
   // Every backslash in a value is a literal one (escapes are already resolved), so none
   // of them may escape a token: `\\![[a.png]]` in the source is a backslash and then a token.
@@ -460,12 +492,16 @@ function splitTexts(texts: MdNode[], source: string, lo: number, hi: number): Md
     const value = t.value ?? '';
     return { value, found: findWikiRefs(value.replaceAll('\\', '\u0000'), SCAN) };
   });
-  if (scans.reduce((n, scan) => n + scan.found.length, 0) !== refs.length) return null;
+  const total = scans.reduce((n, scan) => n + scan.found.length, 0);
+  const escaped = total === refs.length ? null : escapedTokens(slice, refs, total);
+  if (total !== refs.length && !escaped) return null;
   let next = 0;
+  let nth = 0;
   return scans.map(({ value, found }) => {
     const out: MdNode[] = [];
     let cursor = 0;
     for (const at of found) {
+      if (escaped?.has(nth++)) continue;
       const ref = refs[next++];
       if (at.start > cursor) out.push({ type: 'text', value: value.slice(cursor, at.start) });
       // `\![[a.png]]` or `&#33;[[a.png]]`: the bang is a literal character, so the

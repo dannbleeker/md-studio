@@ -129,3 +129,39 @@ describe('a line break inside a paragraph', () => {
     expect(written).toBe('**one**\\\ntwo\nthree\n');
   });
 });
+
+describe('a line break where other formatting ends', () => {
+  const formatted = async (markdown: string, from: number, to: number) => {
+    await toggled(markdown, 0);
+    return editor?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      const { emphasis } = view.state.schema.marks;
+      if (!emphasis) throw new Error('no emphasis mark');
+      view.dispatch(view.state.tr.addMark(from, to, emphasis.create()));
+      return ctx.get(serializerCtx)(view.state.doc);
+    });
+  };
+
+  it('stays a line break when italics start inside struck text above it', async () => {
+    expect(await formatted('~~del~~\nabc\n', 3, 8)).toBe('~~de*l*~~\n*abc*\n');
+  });
+
+  it('stays inside italics that began before the other formatting', async () => {
+    expect(await formatted('x ~~del~~\nabc\n', 1, 10)).toBe('*x ~~del~~\nabc*\n');
+  });
+
+  it('is a space in a table cell', async () => {
+    await toggled('| a | b |\n| - | - |\n| 1 | 2 |\n', 0);
+    const written = editor?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      const br = view.state.schema.nodes.hardbreak?.create({ isInline: true });
+      let at = 0;
+      view.state.doc.descendants((node, pos) => {
+        if (node.text === 'a') at = pos + 1;
+      });
+      if (br) view.dispatch(view.state.tr.insert(at, [br, view.state.schema.text('c')]));
+      return ctx.get(serializerCtx)(view.state.doc);
+    });
+    expect(written).toContain('| a c | b |');
+  });
+});

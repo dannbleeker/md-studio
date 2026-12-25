@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Bug hunt, round 16: text written twice
+
+- A code block or inline code with two or more note links or embeds, turned
+  back into ordinary text, wrote the text after the last one twice.
+- A note link or embed was shown as plain text when an escaped one
+  (`\[[Note]]`) stood in the same text.
+- A line break was still written as `&#xA;` in a table cell, and where italics
+  or bold began inside other formatting that ends before the break.
+
 ### Bug hunt, round 15: two leftovers
 
 - A table at the end of a nested list took the text or table below the list for

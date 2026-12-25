@@ -14,6 +14,32 @@ type BreakFix = {
   to: 'space' | 'break' | 'new' | null;
 };
 
+const inCell = (doc: PmNode, pos: number): boolean => {
+  const $pos = doc.resolve(pos);
+  return $pos.depth > 1 && /cell/.test(String($pos.node(-1).type.spec.tableRole));
+};
+
+/**
+ * Whether the serializer has to open `mark` again at the break `node`, though the text
+ * before has it too: there it stands inside formatting that began earlier and ends
+ * before the break (`~~de*l*~~` and then the break).
+ */
+function startsAnew(mark: Mark, node: PmNode, parent: PmNode, index: number): boolean {
+  const before = parent.child(index - 1);
+  const ended = before.marks.filter((m) => !m.isInSet(node.marks));
+  if (ended.length === 0) return false;
+  const startOf = (m: Mark): number => {
+    let at = index - 1;
+    while (at > 0 && m.isInSet(parent.child(at - 1).marks)) at--;
+    return at;
+  };
+  const start = startOf(mark);
+  return ended.some((m) => {
+    const from = startOf(m);
+    return from < start || (from === start && before.marks.indexOf(m) < before.marks.indexOf(mark));
+  });
+}
+
 /**
  * The serializer has no way to write some inline nodes where an edit can leave them.
  *
@@ -25,8 +51,8 @@ type BreakFix = {
  *
  * A soft line break is written as `&#xA;` where Markdown cannot hold one: at the
  * start of a paragraph (Enter at the end of a line inside one), at the edge of
- * bold or italic text, and in a heading below the second level. It is left out,
- * put outside the formatting, and made a space there. The lines of a code block
+ * bold or italic text, and in a heading below the second level or a table cell. It
+ * is left out, put outside the formatting, and made a space there. The lines of a code block
  * joined to a paragraph hold plain `\n` characters, which become such breaks.
  * A hard break has the same trouble at the edge of bold or italic text.
  */
@@ -59,10 +85,13 @@ function fixInline(before: PmNode, tr: Transaction): Transaction | null {
           (beside.type.name === EMBED_NODE_NAME && embedMarks([mark]).length === 0));
       const marks = node.marks.filter(
         (mark) =>
-          !mark.type.spec.code && inside(mark, parent.maybeChild(index - 1)) && inside(mark, next)
+          !mark.type.spec.code &&
+          inside(mark, parent.maybeChild(index - 1)) &&
+          inside(mark, next) &&
+          !startsAnew(mark, node, parent, index)
       );
       if (soft && index === 0 && next) breaks.push({ pos, size: 1, marks, to: null });
-      else if (soft && Number(parent.attrs.level) > 2)
+      else if (soft && (Number(parent.attrs.level) > 2 || inCell(doc, pos)))
         breaks.push({ pos, size: 1, marks, to: 'space' });
       else if (marks.length < node.marks.length) breaks.push({ pos, size: 1, marks, to: 'break' });
       return;
