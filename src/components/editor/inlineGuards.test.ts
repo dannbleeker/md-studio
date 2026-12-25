@@ -100,4 +100,21 @@ describe('a line break inside a paragraph', () => {
       'onex\ny\ntwo\nthree\n'
     );
   });
+
+  it('is left as the source has it when the text pane or a load brings it in', async () => {
+    const written = await edited((view) =>
+      view.dispatch(view.state.tr.split(4).setMeta('addToHistory', false))
+    );
+    expect(written).toBe('one\n\n&#xA;two\nthree\n');
+  });
+
+  it('keeps the formatting around a break beside inline code', async () => {
+    await toggled('*`a`\nb*\n', 0);
+    const written = editor?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      view.dispatch(view.state.tr.insertText('c', 4));
+      return ctx.get(serializerCtx)(view.state.doc);
+    });
+    expect(written).toBe('*`a`\nbc*\n');
+  });
 });

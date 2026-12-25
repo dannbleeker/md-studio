@@ -1,4 +1,5 @@
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
+import { isHistoryTransaction } from '@milkdown/kit/prose/history';
 import type { Mark, Node as PmNode } from '@milkdown/kit/prose/model';
 import { Plugin, type Transaction } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
@@ -47,15 +48,16 @@ function fixInline(before: PmNode, tr: Transaction): Transaction | null {
     if (!node.isInline || node.isText || node.type.name === EMBED_NODE_NAME) return;
     const code = node.marks.filter((mark) => mark.type.spec.code);
     if (node.type.name === 'hardbreak' && node.attrs.isInline && parent) {
-      const prev = parent.maybeChild(index - 1);
       const next = parent.maybeChild(index + 1);
+      // Code and embeds do not carry every mark of the text they stand in: only plain text tells.
+      const inside = (mark: Mark, beside: PmNode | null) =>
+        beside !== null &&
+        (mark.isInSet(beside.marks) ||
+          !beside.isText ||
+          beside.marks.some((m) => m.type.spec.code));
       const marks = node.marks.filter(
         (mark) =>
-          !mark.type.spec.code &&
-          prev &&
-          next &&
-          mark.isInSet(prev.marks) &&
-          mark.isInSet(next.marks)
+          !mark.type.spec.code && inside(mark, parent.maybeChild(index - 1)) && inside(mark, next)
       );
       if (index === 0 && next) breaks.push({ pos, size: 1, marks, to: null });
       else if (Number(parent.attrs.level) > 2) breaks.push({ pos, size: 1, marks, to: 'space' });
@@ -81,7 +83,13 @@ function fixInline(before: PmNode, tr: Transaction): Transaction | null {
 export const inlineGuards: MilkdownPlugin = $prose(
   () =>
     new Plugin({
+      // What the text pane or a load brought in is the user's source, read as it stands, and
+      // undo goes back to a state that was fixed or was such a source.
       appendTransaction: (trs, oldState, newState) =>
-        trs.some((tr) => tr.docChanged) ? fixInline(oldState.doc, newState.tr) : null,
+        trs.some(
+          (tr) => tr.docChanged && tr.getMeta('addToHistory') !== false && !isHistoryTransaction(tr)
+        )
+          ? fixInline(oldState.doc, newState.tr)
+          : null,
     })
 );
