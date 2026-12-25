@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Bug hunt, round 11: tables with short rows
+
+- In a table whose last two rows leave out cells, the visual pane put the text
+  of the last row one column too far to the right, and an edit in the table
+  wrote it there. Missing cells are now always added at the end of the row.
+
 ### Bug hunt, round 9: line breaks written as `&#xA;`
 
 - Enter at the end of a line inside a paragraph of the visual pane, bold or

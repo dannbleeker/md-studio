@@ -4,6 +4,7 @@ import type { Mark, Node as PmNode } from '@milkdown/kit/prose/model';
 import { Plugin, type Transaction } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
 import { EMBED_NODE_NAME } from '@/domain/embeds';
+import { embedMarks } from './embedNode';
 
 /** What to do with one line break (`size` characters); `null` leaves it out. */
 type BreakFix = {
@@ -49,12 +50,11 @@ function fixInline(before: PmNode, tr: Transaction): Transaction | null {
     const code = node.marks.filter((mark) => mark.type.spec.code);
     if (node.type.name === 'hardbreak' && node.attrs.isInline && parent) {
       const next = parent.maybeChild(index + 1);
-      // Code and embeds do not carry every mark of the text they stand in: only plain text tells.
+      // An embed never carries a link mark, also inside link text: it says nothing about that one.
       const inside = (mark: Mark, beside: PmNode | null) =>
         beside !== null &&
         (mark.isInSet(beside.marks) ||
-          !beside.isText ||
-          beside.marks.some((m) => m.type.spec.code));
+          (beside.type.name === EMBED_NODE_NAME && embedMarks([mark]).length === 0));
       const marks = node.marks.filter(
         (mark) =>
           !mark.type.spec.code && inside(mark, parent.maybeChild(index - 1)) && inside(mark, next)
