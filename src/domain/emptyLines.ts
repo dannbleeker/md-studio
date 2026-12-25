@@ -35,7 +35,7 @@ const MAX_MARKER = 200;
 export function dropEmptyLineMarkers(
   markdown: string,
   keep: ReadonlySet<number> = new Set(),
-  /** How many levels of quotes to look into. */
+  /** How many levels of quotes to look into; 0 also leaves the markers indented in a list item. */
   quotes = MAX_QUOTES
 ): string {
   if (!/<br/i.test(markdown)) return markdown;
@@ -60,14 +60,35 @@ export function dropEmptyLineMarkers(
       let next = i + 1;
       while (lines[next]?.startsWith('>')) pos += (lines[next++]?.length ?? 0) + 1;
       const inner = lines.slice(i, next).map((l) => l.replace(/^> ?/, ''));
-      const cleaned = dropEmptyLineMarkers(inner.join('\n'), undefined, quotes - 1);
-      for (const l of cleaned.split('\n')) out.push(l === '' ? '>' : `> ${l}`);
+      const text = inner.join('\n');
+      const cleaned = dropEmptyLineMarkers(text, undefined, quotes - 1);
+      const kept = cleaned.split('\n');
+      // The blank line before a dropped last paragraph goes with it.
+      if (cleaned !== text) while (kept.length > 1 && kept.at(-1) === '') kept.pop();
+      for (const l of kept) out.push(l === '' ? '>' : `> ${l}`);
       i = next - 1;
       continue;
     }
-    // Behind the text of a list item that goes on to its next item, with no blank line between.
-    if (LAST_IN_ITEM.test(line) && out.at(-1)?.trim() === '' && LIST_LINE.test(lines[i + 1] ?? ''))
-      continue;
+    if (quotes > 0 && !keep.has(start)) {
+      const after = lines[i + 1] ?? '';
+      // A paragraph of its own in a list item: text right above or below would make it a break in that.
+      if (INDENTED_MARKER.test(line) && (after.trim() === '' || LIST_LINE.test(after))) {
+        const above = out.at(-1)?.trim() ?? '';
+        if (above === '' || (start > 0 && inCode(code, start - 2))) {
+          if (above === '' && after === '' && i + 1 < lines.length) {
+            i++;
+            pos += 1;
+          }
+          continue;
+        }
+      }
+      // A quote inside a list item.
+      const quote = QUOTE_IN_ITEM.exec(line)?.[1];
+      if (quote !== undefined && !/^[ \t>]*>[ \t]*[^ \t>]/.test(after)) {
+        out.push(quote);
+        continue;
+      }
+    }
     // A marker that is a whole paragraph: drop it and one blank line around it.
     if (markers.has(start) && !keep.has(start)) {
       const after = lines[i + 1];
@@ -115,7 +136,8 @@ export function dropEmptyLineMarkers(
   return out.join('\n');
 }
 
-const LAST_IN_ITEM = /^[ \t]+<br \/>$/;
+const INDENTED_MARKER = /^[ \t]+<br \/>$/;
+const QUOTE_IN_ITEM = /^((?:[ \t]*(?:>|[-*+]|\d{1,9}[.)]))*[ \t]*>)[ \t]*<br \/>$/;
 const LIST_LINE = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
 const RULE = /^\s*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const MARKERS = /^\s*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*/;

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Bug hunt, round 6: empty paragraphs deeper in lists
+
+- `<br />` markers for empty paragraphs no longer end up in the file from
+  nested list items, from a list item after its code block, or from a quote
+  inside a list item.
+
 ### Bug hunt, round 5: list items and code beside a list marker
 
 Found by simulating tens of thousands of random visual edits and comparing the

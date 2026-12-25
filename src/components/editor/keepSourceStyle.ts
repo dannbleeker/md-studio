@@ -17,7 +17,7 @@ import { parseWithMath } from './mathNode';
  */
 const normCache = new Map<string, string>();
 const MAX_CACHE = 4000;
-const QUOTED_BREAK = /^[ \t]*>.*<br/im;
+const NESTED_BREAK = /^(?:[ \t]*>.*|[ \t]+)<br/im;
 
 /**
  * Applies `preserveUnchangedBlocks` with Milkdown's parser/serializer, so a
@@ -28,8 +28,9 @@ const QUOTED_BREAK = /^[ \t]*>.*<br/im;
  * where the user's own source has a `<br>` paragraph.
  */
 export function keepSourceStyle(ctx: Ctx, oldMd: string, serialized: string): string {
-  // Markers in a quote cannot be told from a `<br>` the user wrote there, so then all of them stay.
-  const quotes = QUOTED_BREAK.test(oldMd) ? 0 : undefined;
+  // Markers in a quote or a list item cannot be told from a `<br>` the user wrote there, so then
+  // all of them stay.
+  const quotes = NESTED_BREAK.test(oldMd) ? 0 : undefined;
   let newMd = dropEmptyLineMarkers(serialized, undefined, quotes);
   try {
     const parse = parseWithMath(ctx.get(parserCtx));

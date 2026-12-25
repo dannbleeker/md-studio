@@ -32,6 +32,7 @@ describe('dropEmptyLineMarkers', () => {
   it('drops the markers in a quote, but not in code there', () => {
     expect(dropEmptyLineMarkers('> <br />\n\na\n')).toBe('>\n\na\n');
     expect(dropEmptyLineMarkers('> a\n>\n> <br />\n>\n> b\n')).toBe('> a\n>\n> b\n');
+    expect(dropEmptyLineMarkers('> a\n>\n> <br />\n\nb\n')).toBe('> a\n\nb\n');
     expect(dropEmptyLineMarkers('> > - <br />\n> >\n> >   x\n')).toBe('> > - x\n');
     const code = '> ```\n> <br />\n> ```\n\n```\n> <br />\n```\n';
     expect(dropEmptyLineMarkers(code)).toBe(code);
@@ -46,6 +47,24 @@ describe('dropEmptyLineMarkers', () => {
 
   it('drops a marker at the end of a list item', () => {
     expect(dropEmptyLineMarkers('- a\n\n  <br />\n- b\n')).toBe('- a\n\n- b\n');
+    const code = '- ```\n  x\n  ```\n';
+    expect(dropEmptyLineMarkers(`${code}  <br />\n`)).toBe(code);
+  });
+
+  it('drops a marker in a nested list item', () => {
+    expect(dropEmptyLineMarkers('1. a\n   1. b\n\n      <br />\n\n      * c\n')).toBe(
+      '1. a\n   1. b\n\n      * c\n'
+    );
+  });
+
+  it('drops a marker in a quote inside a list item', () => {
+    expect(dropEmptyLineMarkers('- > <br />\n\nb\n')).toBe('- >\n\nb\n');
+    expect(dropEmptyLineMarkers('- a\n\n  > <br />\n')).toBe('- a\n\n  >\n');
+  });
+
+  it('keeps a break inside the text of a list item or its quote', () => {
+    for (const md of ['- a\n  <br />\n  b\n', '- a\n\n  <br />\n  b\n', '- > <br />\n  > b\n'])
+      expect(dropEmptyLineMarkers(md)).toBe(md);
   });
 
   it('keeps a <br> the user wrote at the start of a list item', () => {
