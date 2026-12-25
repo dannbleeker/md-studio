@@ -11,10 +11,9 @@ import {
 import type { Ctx } from '@milkdown/kit/ctx';
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { history } from '@milkdown/kit/plugin/history';
-import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
-import { Plugin } from '@milkdown/kit/prose/state';
+import { Plugin, type Transaction } from '@milkdown/kit/prose/state';
 import { getMarkdown } from '@milkdown/kit/utils';
 import { search } from 'prosemirror-search';
 import { useEffect, useRef } from 'react';
@@ -54,6 +53,17 @@ const READ_EXTRAS_DELAY_MS = 1500;
 
 type Props = { onAdapter: (adapter: ScrollAdapter | null) => void };
 
+/** How long typing in the pane rests before the Markdown follows. */
+const REPORT_DELAY = 200;
+
+/** Whether the user made this change; a plugin's follow-up counts as what it follows. */
+const isUserEdit = (tr: Transaction): boolean => {
+  const root: Transaction = tr.getMeta('appendedTransaction') ?? tr;
+  return (
+    tr.docChanged && tr.getMeta('addToHistory') !== false && root.getMeta('addToHistory') !== false
+  );
+};
+
 export function VisualPane({ onAdapter }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -63,8 +73,9 @@ export function VisualPane({ onAdapter }: Props) {
     const scrollEl = scroller.current;
     if (!rootEl || !scrollEl) return;
     let editor: Editor | null = null;
-    /** A user edit not yet reported to the store (see the listener below). */
+    /** A user edit not yet reported to the store (see `flush`). */
     let unreported = false;
+    let reportTimer: ReturnType<typeof setTimeout> | undefined;
     /**
      * The pane shows an empty placeholder for a document it can't parse.
      * Nothing may reach the store from it: serializing that empty tree
@@ -83,6 +94,15 @@ export function VisualPane({ onAdapter }: Props) {
       useStore.getState().setMarkdown(keepSourceStyle(ctx, previous, markdown), 'visual');
     };
 
+    /**
+     * Reports the document as it is now, `REPORT_DELAY` after the last user edit or as soon as
+     * something needs it. Not Milkdown's own listener: that compares with the last user edit it
+     * saw, so an edit that came back to the same text after one in the text pane went unnoticed.
+     */
+    const flush = () => {
+      if (unreported) editor?.action((ctx) => report(ctx, getMarkdown()(ctx)));
+    };
+
     const create = (initial: string) =>
       Editor.make()
         .config((ctx) => {
@@ -95,12 +115,15 @@ export function VisualPane({ onAdapter }: Props) {
             ...plugins,
             search(),
             new Plugin({ view: () => ({ update: (view) => reportFormat(view.state) }) }),
-            // A user edit the debounced listener hasn't reported yet. Store
-            // updates are applied with addToHistory false and don't count.
+            // A user edit waits a moment to be reported. Store updates are applied with
+            // addToHistory false and don't count, nor does what plugins append to them.
             new Plugin({
               appendTransaction: (trs) => {
-                if (trs.some((tr) => tr.docChanged && tr.getMeta('addToHistory') !== false))
+                if (trs.some(isUserEdit)) {
                   unreported = true;
+                  clearTimeout(reportTimer);
+                  reportTimer = setTimeout(flush, REPORT_DELAY);
+                }
                 return null;
               },
             }),
@@ -133,13 +156,6 @@ export function VisualPane({ onAdapter }: Props) {
             // Read view shows the document without letting it be changed.
             editable: () => useStore.getState().viewMode !== 'read',
           }));
-          ctx.get(listenerCtx).markdownUpdated((listenerCtx) => {
-            // Already flushed, or fired after a load (another tab, a reload
-            // from disk): nothing of the user's to report. The listener's
-            // own Markdown is the last user transaction's document, from
-            // before any text-pane edits applied since: report the current one.
-            if (unreported) report(listenerCtx, getMarkdown()(listenerCtx));
-          });
         })
         .use(commonmark)
         .use(gfm)
@@ -148,7 +164,6 @@ export function VisualPane({ onAdapter }: Props) {
         .use(inlineGuards)
         .use(history)
         .use(clipboard)
-        .use(listener)
         .create();
 
     const read = (state = useStore.getState()): SyncState => ({
@@ -319,9 +334,6 @@ export function VisualPane({ onAdapter }: Props) {
     };
     rootEl.addEventListener('focusin', onFocus);
 
-    const flush = () => {
-      if (unreported) editor?.action((ctx) => report(ctx, getMarkdown()(ctx)));
-    };
     const unregisterFlush = registerFlush(flush);
     // Ctrl+P and the Print command go through printDocument; the browser's menu
     // only fires beforeprint, which can still update the tree synchronously.
@@ -338,6 +350,7 @@ export function VisualPane({ onAdapter }: Props) {
     return () => {
       // Whatever unmounts the pane, an edit still in its debounce is reported, not lost.
       flush();
+      clearTimeout(reportTimer);
       onAdapter(null);
       unsubscribe();
       unregisterView();

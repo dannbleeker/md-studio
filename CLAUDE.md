@@ -98,7 +98,7 @@ docs/guide/    the practitioner book (CC BY-NC 4.0)
   A full parse also runs 2.5 s after the last incremental update, or as
   soon as the visual pane is focused, so the panes can't drift. Hidden in text-only view,
   the visual pane skips updates and catches up when shown.
-  Milkdown's listener skips such transactions, so nothing echoes back and the
+  VisualPane does not count such transactions as user edits, so nothing echoes back and the
   user's source formatting is never rewritten by a text-side edit.
 - **Documents too deep to parse:** `domain/nesting.ts` flags nesting far
   beyond real documents (brackets, quotes, lists, emphasis runs). Such a document
@@ -106,7 +106,7 @@ docs/guide/    the practitioner book (CC BY-NC 4.0)
   drops its language compartment (off in the same transaction, back on in
   a later one). A parse that still throws rebuilds the visual pane empty
   and inert the same way.
-- **Visual → text:** Milkdown's `markdownUpdated` (debounced 200 ms) calls
+- **Visual → text:** VisualPane's own timer (200 ms after the last edit) calls
   `setMarkdown(md, 'visual')`, but only for user edits (an `unreported`
   flag set by a ProseMirror plugin). `store/flush.ts` lets anything that
   reads or replaces the document (save, tab switch, close, page hide,

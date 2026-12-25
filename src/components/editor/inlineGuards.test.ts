@@ -117,4 +117,15 @@ describe('a line break inside a paragraph', () => {
     });
     expect(written).toBe('*`a`\nbc*\n');
   });
+
+  it('stays outside bold text that ends with a hard one', async () => {
+    const written = await edited((view) => {
+      const { hardbreak } = view.state.schema.nodes;
+      const strong = view.state.schema.marks.strong?.create();
+      if (!hardbreak || !strong) throw new Error('schema');
+      const tr = view.state.tr.replaceWith(4, 5, hardbreak.create());
+      view.dispatch(tr.addMark(1, 5, strong));
+    });
+    expect(written).toBe('**one**\\\ntwo\nthree\n');
+  });
 });

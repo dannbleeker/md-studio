@@ -795,3 +795,16 @@ test('a <br> paragraph in the source survives a visual edit elsewhere', async ({
   await page.keyboard.type(' more');
   await expect.poll(() => textContent(page)).toBe('one\n\n<br>\n\ntwo more\n');
 });
+
+test('a visual edit back to an earlier text still reaches the Markdown', async ({ page }) => {
+  await newDocument(page);
+  await visualPane(page).click();
+  await page.keyboard.type('one');
+  await expect.poll(() => textContent(page)).toContain('one');
+  await setText(page, 'two');
+  await expect(visualPane(page)).toContainText('two');
+  await visualPane(page).click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('one');
+  await expect.poll(() => textContent(page)).toContain('one');
+});

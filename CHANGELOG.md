@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Bug hunt, round 12: visual edits that come back to an earlier text
+
+- An edit in the visual pane that led back to the text of the previous visual
+  edit, after a change in the Markdown pane, did not show in the Markdown pane
+  until the document was saved or the pane clicked.
+- What a plugin adds to a change from the Markdown pane or a load no longer
+  counts as an edit by the user.
+- Bold or italic text that ends with a hard line break, as pasted from web
+  pages, wrote `&#xA;` into the Markdown.
+
 ### Bug hunt, round 11: tables with short rows
 
 - In a table whose last two rows leave out cells, the visual pane put the text

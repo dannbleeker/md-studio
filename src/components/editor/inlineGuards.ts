@@ -28,6 +28,7 @@ type BreakFix = {
  * bold or italic text, and in a heading below the second level. It is left out,
  * put outside the formatting, and made a space there. The lines of a code block
  * joined to a paragraph hold plain `\n` characters, which become such breaks.
+ * A hard break has the same trouble at the edge of bold or italic text.
  */
 function fixInline(before: PmNode, tr: Transaction): Transaction | null {
   const { doc } = tr;
@@ -48,7 +49,8 @@ function fixInline(before: PmNode, tr: Transaction): Transaction | null {
     }
     if (!node.isInline || node.isText || node.type.name === EMBED_NODE_NAME) return;
     const code = node.marks.filter((mark) => mark.type.spec.code);
-    if (node.type.name === 'hardbreak' && node.attrs.isInline && parent) {
+    if (node.type.name === 'hardbreak' && parent) {
+      const soft = Boolean(node.attrs.isInline);
       const next = parent.maybeChild(index + 1);
       // An embed never carries a link mark, also inside link text: it says nothing about that one.
       const inside = (mark: Mark, beside: PmNode | null) =>
@@ -59,8 +61,9 @@ function fixInline(before: PmNode, tr: Transaction): Transaction | null {
         (mark) =>
           !mark.type.spec.code && inside(mark, parent.maybeChild(index - 1)) && inside(mark, next)
       );
-      if (index === 0 && next) breaks.push({ pos, size: 1, marks, to: null });
-      else if (Number(parent.attrs.level) > 2) breaks.push({ pos, size: 1, marks, to: 'space' });
+      if (soft && index === 0 && next) breaks.push({ pos, size: 1, marks, to: null });
+      else if (soft && Number(parent.attrs.level) > 2)
+        breaks.push({ pos, size: 1, marks, to: 'space' });
       else if (marks.length < node.marks.length) breaks.push({ pos, size: 1, marks, to: 'break' });
       return;
     }
