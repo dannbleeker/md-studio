@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Bug hunt, round 13: pasting into a table
+
+- Cells pasted into a table in the visual pane (from a spreadsheet, a web page
+  or the table itself) failed, landed in the wrong row or overwrote other
+  cells. They now go where the cursor is, in the header too, and the table
+  grows when they do not fit. The cursor ends up behind them.
+- Paragraphs, lists and code pasted into a table cell stay in that cell, on one
+  line. They cut the table in two or overwrote the next cell before.
+- Tables pasted from web pages, mails and Word stay whole. A header cell in
+  front of a row, or a paragraph, list or line break in a cell, turned the
+  table into loose paragraphs before. Merged cells keep the others in their
+  column.
+- Header cells copied on their own, or with the column under them, are no longer
+  lost when pasted.
+- A heading right under a `<br>` line could lose its line when text near it was
+  edited in the visual pane.
+- Enter over a selected list that stands above a horizontal rule failed.
+
 ### Bug hunt, round 12: visual edits that come back to an earlier text
 
 - An edit in the visual pane that led back to the text of the previous visual

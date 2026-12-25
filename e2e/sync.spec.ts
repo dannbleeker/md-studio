@@ -568,6 +568,39 @@ test('pasting over a selection from front matter into the body keeps the body ou
   await expect.poll(() => textContent(page)).toMatch(/^---\ntitle: Pasted\n---\n\n.*world\n$/);
 });
 
+test('cells pasted into a table go where the cursor is', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await newDocument(page);
+  await setText(page, 'Top\n\n| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |\n\nEnd\n');
+  const visual = visualPane(page);
+  const rows = () =>
+    visual
+      .locator('tr')
+      .evaluateAll((all) =>
+        all.map((row) => [...row.children].map((cell) => cell.textContent?.trim()).join('|'))
+      );
+  const paste = (html: string) =>
+    visual.evaluate((root, data) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/html', data);
+      clipboardData.setData('text/plain', 'x');
+      root.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+    }, html);
+  await visual.locator('td', { hasText: '1' }).click();
+  await paste('<table><tr><td>P</td><td>Q</td></tr><tr><td>R</td><td>S</td></tr></table>');
+  await expect.poll(rows).toEqual(['a|b', 'P|Q', 'R|S']);
+  await visual.locator('th', { hasText: 'a' }).click();
+  await paste('<table><tr><td>Name</td></tr></table>');
+  await expect.poll(rows).toEqual(['Name|b', 'P|Q', 'R|S']);
+  await visual.locator('td', { hasText: 'S' }).click();
+  await paste('<p>one</p><p>two</p>');
+  await expect.poll(async () => (await rows())[2]).toMatch(/^R\|.*one two.*$/);
+  await expect(visual.locator('table')).toHaveCount(1);
+  await expect.poll(() => textContent(page)).toMatch(/^Top\n\n\| Name .*one two.*\n\nEnd\n$/s);
+  expect(errors).toEqual([]);
+});
+
 test('a visual edit keeps headings, tables and front matter it didn’t touch exactly as written', async ({
   page,
 }) => {

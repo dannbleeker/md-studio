@@ -35,6 +35,7 @@ import { clickSelection } from './clickSelection';
 import { editors, editorsChanged, isHidden, restoreScroll, visualHeadings } from './editorRegistry';
 import { configureEmbedStringify, embeds, remarkEmbeds } from './embedNode';
 import { embedNodeView } from './embedView';
+import { enterKey } from './enterKey';
 import { reportFormat } from './formatState';
 import { frontMatter, remarkFrontMatter } from './frontMatter';
 import { fullTableRows } from './fullTableRows';
@@ -46,6 +47,7 @@ import { keepSourceStyle } from './keepSourceStyle';
 import { remarkMath } from './mathNode';
 import { loadReadExtras, readHost } from './readHost';
 import type { ScrollAdapter } from './scrollAdapter';
+import { tablePaste } from './tablePaste';
 import { createVisualSync, type SyncState } from './visualSync';
 
 /** Read view's extras load after the first paint, so typing never waits for them. */
@@ -129,6 +131,7 @@ export function VisualPane({ onAdapter }: Props) {
             }),
             visualPaneImagePlugin(() => editor),
             clickSelection,
+            enterKey,
             readHost,
           ]);
           ctx.update(remarkPluginsCtx, (plugins) => [
@@ -158,6 +161,7 @@ export function VisualPane({ onAdapter }: Props) {
           }));
         })
         .use(commonmark)
+        .use(tablePaste)
         .use(gfm)
         .use(frontMatter)
         .use(embeds)

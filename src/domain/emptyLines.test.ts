@@ -109,6 +109,11 @@ describe('dropEmptyLineMarkers', () => {
     expect(kept('a\n\n<br />\n\nb\n', 'a\n\n<br />\n\n<br />\n\nb\n')).toBe('a\n\n<br />\n\nb\n');
   });
 
+  it('never drops a line that stands right under a `<br>`', () => {
+    for (const md of ['<br>\n# Title\n\ntext\n', 'a\n\n<br />\n#\n\nb\n'])
+      expect(dropEmptyLineMarkers(md)).toBe(md);
+  });
+
   it('rejects a long run of blanks in linear time', { tags: ['stress'] }, () => {
     const time = (n: number) => {
       const md = `- <br${' '.repeat(n)}x\n\n<br${' '.repeat(n)}x\n`;

@@ -25,9 +25,23 @@ const MAX_QUOTES = 20;
 function markerBlocks(markdown: string): Set<number> {
   const starts = new Set<number>();
   for (const { start, end } of splitBlocks(markdown))
-    if (end - start < MAX_MARKER && MARKER.test(markdown.slice(start, end).trim()))
+    if (
+      end - start < MAX_MARKER &&
+      MARKER.test(markdown.slice(start, end).trim()) &&
+      blankBelow(markdown, end)
+    )
       starts.add(start);
   return starts;
+}
+/**
+ * Whether nothing stands on the line under the one `end` is in (or ends). Text right under a
+ * `<br>`, a heading too, is part of the same HTML block: neither may be dropped.
+ */
+function blankBelow(markdown: string, end: number): boolean {
+  const newline = markdown.indexOf('\n', Math.max(0, end - 1));
+  if (newline < 0) return true;
+  const next = markdown.indexOf('\n', newline + 1);
+  return markdown.slice(newline + 1, next < 0 ? undefined : next).trim() === '';
 }
 /** No marker is longer; skips copying every long block to test it. */
 const MAX_MARKER = 200;

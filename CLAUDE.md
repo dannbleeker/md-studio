@@ -115,6 +115,10 @@ docs/guide/    the practitioner book (CC BY-NC 4.0)
   (`domain/textDiff.ts`) tagged `FROM_STORE` (not echoed, not in this
   pane's undo history), so the cursor and scroll position survive and
   Ctrl+Z in each pane undoes only that pane's own edits.
+- **Tables in a paste** go through our own code, not `prosemirror-tables`,
+  which knows one kind of row: `pastedTables.ts` rewrites the HTML to what a
+  Markdown table can hold, `tablePaste.ts` (used before the GFM preset) puts
+  cells where the cursor is.
 - **Source style is kept:** Milkdown re-serializes the whole document on
   every visual edit; `keepSourceStyle` (editor/) merges that with the old
   source via `domain/preserveBlocks.ts`, keeping the original text of every
