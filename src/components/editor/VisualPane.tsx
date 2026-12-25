@@ -38,7 +38,7 @@ import { embedNodeView } from './embedView';
 import { enterKey } from './enterKey';
 import { reportFormat } from './formatState';
 import { frontMatter, remarkFrontMatter } from './frontMatter';
-import { fullTableRows } from './fullTableRows';
+import { configureTableStringify, fullTableRows } from './fullTableRows';
 import { visualPaneImagePlugin } from './imageSupport';
 import { imageTitleFix } from './imageTitleFix';
 import { imageNodeView } from './imageView';
@@ -144,6 +144,7 @@ export function VisualPane({ onAdapter }: Props) {
             fullTableRows,
           ]);
           configureEmbedStringify(ctx);
+          configureTableStringify(ctx);
           ctx.update(nodeViewCtx, (views) => {
             const image: (typeof views)[number] = ['image', imageNodeView];
             const embed: (typeof views)[number] = [EMBED_NODE_NAME, embedNodeView];

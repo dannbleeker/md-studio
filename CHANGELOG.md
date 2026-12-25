@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Bug hunt, round 14: selections across table cells
+
+- A selection from one table cell into another made with the keyboard is a
+  selection of those cells. Typing or pasting over it cut the table in two.
+- Deleting from the text above into a table left its first row without cells.
+- Text under a table in a list item without blank lines became a row of the
+  table when the document was opened again.
+
 ### Bug hunt, round 13: pasting into a table
 
 - Cells pasted into a table in the visual pane (from a spreadsheet, a web page

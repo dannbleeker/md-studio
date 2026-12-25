@@ -9,10 +9,11 @@ import {
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
+import type { Node } from '@milkdown/kit/prose/model';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { CellSelection } from '@milkdown/kit/prose/tables';
 import { afterEach, describe, expect, it } from 'vitest';
-import { tablePaste } from './tablePaste';
+import { fillEmptyRows, selectWholeCells, tablePaste } from './tablePaste';
 
 const TABLE = '| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |\n';
 const cells = (...rows: string[][]) =>
@@ -115,10 +116,10 @@ describe('pasting into a table', () => {
     );
   });
 
-  it('repeats one cell over the selected cells, and cuts off what does not fit', async () => {
+  it('repeats a smaller paste over the selected cells, and lets a larger one go past them', async () => {
     expect(await paste({ html: cells(['X']) }, 'a', '1')).toBe('X|b\nX|2\n3|4');
     await editor?.destroy();
-    expect(await paste({ html: cells(['X', 'Y'], ['P', 'Q']) }, '1', '3')).toBe('a|b\nX|2\nP|4');
+    expect(await paste({ html: cells(['X', 'Y'], ['P', 'Q']) }, '1', '3')).toBe('a|b\nX|Y\nP|Q');
     await editor?.destroy();
     expect(await paste({ html: '<p>X</p>' }, '1', '4')).toBe('a|b\nX|X\nX|X');
   });
@@ -161,4 +162,56 @@ it('keeps a web table whole, whatever its cells hold', async () => {
   const html =
     '<table><tr><th>A</th><th>B</th></tr><tr><th>r</th><td><p>1</p><p>2</p></td></tr></table>';
   expect(await paste({ html }, 'text', undefined, 'text\n')).toContain('A|B\nr|1 2');
+});
+
+describe('selections and tables', () => {
+  async function open(markdown: string) {
+    const root = document.createElement('div');
+    document.body.append(root);
+    editor = await Editor.make()
+      .config((ctx) => {
+        ctx.set(rootCtx, root);
+        ctx.set(defaultValueCtx, markdown);
+      })
+      .use(commonmark)
+      .use(gfm)
+      .create();
+    return editor.action((ctx) => ctx.get(editorViewCtx).state);
+  }
+  const at = (doc: Node, text: string) => {
+    let found = 0;
+    doc.descendants((node, pos) => {
+      if (node.text === text) found = pos;
+    });
+    return found;
+  };
+
+  it('selects the cells a text selection runs across', async () => {
+    const state = await open(TABLE);
+    const across = (from: number, to: number) =>
+      selectWholeCells(
+        state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)))
+      )?.selection;
+    const cell = (text: string) => at(state.doc, text) - 2;
+    expect(across(at(state.doc, '1'), at(state.doc, '4') + 1)?.toJSON()).toEqual({
+      type: 'cell',
+      anchor: cell('1'),
+      head: cell('4'),
+    });
+    // Within one cell, or only up to the start of the next: left alone.
+    expect(across(at(state.doc, '1'), at(state.doc, '1') + 1)).toBeUndefined();
+    expect(across(at(state.doc, '1'), at(state.doc, '2'))).toBeUndefined();
+  });
+
+  it('gives a header row cut into from outside its cells back', async () => {
+    const old = await open(`text\n\n${TABLE}`);
+    const cut = old.apply(old.tr.delete(2, at(old.doc, 'b') + 1));
+    const state = cut.apply(fillEmptyRows(old, cut) ?? cut.tr);
+    const widths: number[] = [];
+    state.doc.descendants((node) => {
+      if (node.type.name.endsWith('row')) widths.push(node.childCount);
+    });
+    expect(new Set(widths)).toEqual(new Set([2]));
+    expect(fillEmptyRows(old, old)).toBeNull();
+  });
 });

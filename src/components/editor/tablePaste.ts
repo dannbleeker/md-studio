@@ -6,7 +6,13 @@ import {
   TextSelection,
   type Transaction,
 } from '@milkdown/kit/prose/state';
-import { CellSelection, isInTable, selectedRect } from '@milkdown/kit/prose/tables';
+import {
+  CellSelection,
+  cellAround,
+  inSameTable,
+  isInTable,
+  selectedRect,
+} from '@milkdown/kit/prose/tables';
 import { $prose } from '@milkdown/kit/utils';
 import { straightenPastedTables } from './pastedTables';
 
@@ -102,9 +108,11 @@ export function pasteIntoTable(
   holdsCells: boolean,
   original = slice
 ): Transaction | null {
-  if (!isInTable(state) || slice.size === 0) return null;
+  if (!isInTable(state)) return null;
   const { selection } = state;
   const cellsSelected = selection instanceof CellSelection;
+  // Nothing to paste. The tables plugin fails on it over selected cells.
+  if (slice.size === 0) return cellsSelected ? state.tr : null;
   // Reaching into the table from outside: an ordinary replacement, which is
   // what the other handlers do with anything the tables plugin leaves alone.
   if (!cellsSelected && !selection.$from.sameParent(selection.$to)) {
@@ -123,11 +131,11 @@ export function pasteIntoTable(
 
   let height = source.length;
   let width = source.reduce((most, row) => Math.max(most, row.length), 0);
-  // Several selected cells are filled, repeating or cutting off the paste.
-  // One cell is only where it starts.
-  if (cellsSelected && (right - left > 1 || bottom - top > 1)) {
-    height = bottom - top;
-    width = right - left;
+  // Selected cells are filled, repeating the paste where it is smaller. A
+  // larger one goes past them, as in a spreadsheet.
+  if (cellsSelected) {
+    height = Math.max(height, bottom - top);
+    width = Math.max(width, right - left);
   }
   const pasted = (row: number, col: number): Fragment | null => {
     if (row < top || row >= top + height || col < left || col >= left + width) return null;
@@ -170,10 +178,69 @@ export function pasteIntoTable(
   return asPaste(tr);
 }
 
+/**
+ * A text selection from one cell into another (Ctrl+Shift+End), as the selection
+ * of those cells: replaced as text, it takes the walls between them along and
+ * cuts the table in two. The tables plugin does the same for the mouse and the
+ * arrow keys, and pulls back one that only touches the start of the last cell.
+ */
+export function selectWholeCells(state: EditorState): Transaction | null {
+  const { selection } = state;
+  if (!(selection instanceof TextSelection) || selection.empty) return null;
+  const { $anchor, $head, $to } = selection;
+  const from = cellAround($anchor);
+  const to = cellAround($head);
+  if (!from || !to || from.pos === to.pos || !inSameTable(from, to)) return null;
+  if ($to.parentOffset === 0) return null;
+  return state.tr.setSelection(new CellSelection(from, to));
+}
+
+/** The tables of `doc` in the top-level blocks that are not in `old`. */
+function changedTables(old: Node, doc: Node): { node: Node; pos: number }[] {
+  const found: { node: Node; pos: number }[] = [];
+  let from = 0;
+  while (from < doc.childCount && doc.child(from) === old.maybeChild(from)) from++;
+  let to = doc.childCount;
+  const shift = old.childCount - to;
+  while (to > from && doc.child(to - 1) === old.maybeChild(to - 1 + shift)) to--;
+  doc.forEach((block, offset, index) => {
+    if (index < from || index >= to) return;
+    if (roleOf(block) === 'table') found.push({ node: block, pos: offset });
+    else if (!block.isTextblock)
+      block.descendants((node, pos) => {
+        if (roleOf(node) === 'table') found.push({ node, pos: offset + 1 + pos });
+        return !node.isTextblock && roleOf(node) !== 'table';
+      });
+  });
+  return found;
+}
+
+/**
+ * Gives a row an edit left without cells its cells back. A selection reaching
+ * into a table from outside takes the first ones along, and the tables plugin
+ * only mends rows that still have one.
+ */
+export function fillEmptyRows(old: EditorState, state: EditorState): Transaction | null {
+  if (old.doc === state.doc) return null;
+  const { table_header, table_cell } = state.schema.nodes;
+  const tr = state.tr;
+  for (const { node, pos } of changedTables(old.doc, state.doc)) {
+    const width = node.content.content.reduce((most, row) => Math.max(most, row.childCount), 0);
+    node.forEach((row, offset) => {
+      if (row.childCount > 0 || width === 0) return;
+      const type = row.type.name === 'table_header_row' ? table_header : table_cell;
+      const cells = Array.from({ length: width }, () => type?.createAndFill()).filter((c) => !!c);
+      tr.insert(tr.mapping.map(pos + 1 + offset + 1), cells);
+    });
+  }
+  return tr.docChanged ? tr : null;
+}
+
 /** Goes before the GFM preset, whose tables plugin would take the paste first. */
 export const tablePaste = $prose(
   (ctx) =>
     new Plugin({
+      appendTransaction: (_trs, old, state) => fillEmptyRows(old, state) ?? selectWholeCells(state),
       props: {
         transformPastedHTML: straightenPastedTables,
         handlePaste: (view, event, slice) => {

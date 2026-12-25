@@ -1,3 +1,5 @@
+import { remarkStringifyOptionsCtx } from '@milkdown/kit/core';
+import type { Ctx } from '@milkdown/kit/ctx';
 import type { RemarkPlugin } from '@milkdown/kit/transformer';
 
 type MdNode = { type: string; children?: MdNode[] };
@@ -26,3 +28,14 @@ export const fullTableRows: RemarkPlugin = {
   plugin: () => (tree) => fillRows(tree as MdNode),
   options: {},
 };
+
+/**
+ * Keeps a blank line under a table in a list item without blank lines: text
+ * right under a table is its next row.
+ */
+export function configureTableStringify(ctx: Ctx): void {
+  ctx.update(remarkStringifyOptionsCtx, (options) => ({
+    ...options,
+    join: [...(options.join ?? []), (left) => (left.type === 'table' ? 1 : undefined)],
+  }));
+}
