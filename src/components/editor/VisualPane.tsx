@@ -33,6 +33,7 @@ import { applyFull, applyIncremental } from './applyMarkdown';
 import { boundedMarkerCheck } from './boundedMarkerCheck';
 import { clearVisualHistory } from './clearHistory';
 import { clickSelection } from './clickSelection';
+import { codeMarkGuard } from './codeMarkGuard';
 import { editors, editorsChanged, isHidden, restoreScroll, visualHeadings } from './editorRegistry';
 import { configureEmbedStringify, embeds, remarkEmbeds } from './embedNode';
 import { embedNodeView } from './embedView';
@@ -142,6 +143,7 @@ export function VisualPane({ onAdapter }: Props) {
         .use(gfm)
         .use(frontMatter)
         .use(embeds)
+        .use(codeMarkGuard)
         .use(history)
         .use(clipboard)
         .use(listener)

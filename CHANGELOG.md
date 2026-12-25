@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Bug hunt, round 7: inline code over an image
+
+- Inline code applied in the visual pane over an image, a footnote reference,
+  an HTML tag or a line break deleted it from the Markdown and left a run of
+  backticks. The code now stops before such a node and goes on after it.
+
 ### Bug hunt, round 6: empty paragraphs deeper in lists
 
 - `<br />` markers for empty paragraphs no longer end up in the file from
