@@ -7,8 +7,7 @@
  * are never referenced are dropped, as GFM renderers do.
  */
 
-import { codeRanges, inCode } from './codeRegions';
-import { escapedAt } from './escapes';
+import { codeRanges, escapedAt, inCode } from './codeRegions';
 
 const DEFINITION = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]?(.*)$/;
 const CONTINUATION = /^(?: {4}|\t)/;

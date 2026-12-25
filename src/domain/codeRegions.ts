@@ -90,10 +90,14 @@ const DEFINITION = /^ {0,3}\[[^\]]+\]:[ \t]*\S+(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)
 // Matched against the line with trailing blanks trimmed: two adjacent blank runs would backtrack quadratically on a wide non-match.
 const DELIMITER = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?$/;
 
-function backslashes(line: string, at: number): number {
+/**
+ * Whether the character at `at` is literal: an odd number of backslashes stands before it.
+ * An even number is backslashes escaping one another.
+ */
+export function escapedAt(text: string, at: number): boolean {
   let n = 0;
-  while (at - n - 1 >= 0 && line[at - n - 1] === '\\') n++;
-  return n;
+  while (at - n - 1 >= 0 && text[at - n - 1] === '\\') n++;
+  return n % 2 === 1;
 }
 
 /** Cell ranges of a table row, outer pipes dropped; a backslash-pipe does not split. */
@@ -102,10 +106,10 @@ function cellsOf(line: string, base: number): Seg[] {
   let from = line.length - line.trimStart().length;
   let to = line.trimEnd().length;
   if (line[from] === '|') from++;
-  if (to > from && line[to - 1] === '|' && backslashes(line, to - 1) % 2 === 0) to--;
+  if (to > from && line[to - 1] === '|' && !escapedAt(line, to - 1)) to--;
   let cell = from;
   for (let i = from; i < to; i++) {
-    if (line[i] === '|' && backslashes(line, i) % 2 === 0) {
+    if (line[i] === '|' && !escapedAt(line, i)) {
       cells.push([base + cell, base + i]);
       cell = i + 1;
     }

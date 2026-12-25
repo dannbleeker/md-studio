@@ -8,10 +8,9 @@
  * nothing here touches the DOM, services or translations.
  */
 
-import { codeRanges, inCode } from './codeRegions';
+import { codeRanges, escapedAt, inCode } from './codeRegions';
 import { findMarkdownImages, isLocalTarget, type MarkdownImageRef } from './embedLinks';
 import { type EmbedKind, findWikiRefs, splitLinkTarget, type WikiRef } from './embeds';
-import { escapedAt } from './escapes';
 import { inlineFootnotes } from './footnotes';
 import { frontMatterEnd } from './frontMatter';
 import { isWebImage } from './imagePaths';

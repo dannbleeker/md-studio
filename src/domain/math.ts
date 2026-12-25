@@ -1,5 +1,4 @@
-import { codeRanges, inCode } from './codeRegions';
-import { escapedAt } from './escapes';
+import { codeRanges, escapedAt, inCode } from './codeRegions';
 import { frontMatterEnd } from './frontMatter';
 
 /**
