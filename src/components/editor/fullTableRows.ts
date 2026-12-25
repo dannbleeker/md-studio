@@ -29,13 +29,23 @@ export const fullTableRows: RemarkPlugin = {
   options: {},
 };
 
+/** Whether the last line of `node` is one of a table, in a nested list too. */
+function endsInTable(node: MdNode | undefined): boolean {
+  let last = node;
+  while (last && last.type !== 'table') last = last.children?.at(-1);
+  return last !== undefined;
+}
+
 /**
  * Keeps a blank line under a table in a list item without blank lines: text
- * right under a table is its next row.
+ * right under a table is its next row. The next item needs none.
  */
 export function configureTableStringify(ctx: Ctx): void {
   ctx.update(remarkStringifyOptionsCtx, (options) => ({
     ...options,
-    join: [...(options.join ?? []), (left) => (left.type === 'table' ? 1 : undefined)],
+    join: [
+      ...(options.join ?? []),
+      (left, right) => (right.type !== 'listItem' && endsInTable(left as MdNode) ? 1 : undefined),
+    ],
   }));
 }

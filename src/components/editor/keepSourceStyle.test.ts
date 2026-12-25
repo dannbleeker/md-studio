@@ -93,6 +93,11 @@ describe('keepSourceStyle and empty paragraphs in a quote', () => {
     expect(report('> a\n', '> a\n>\n> <br />\n')).not.toContain('<br');
   });
 
+  it('keeps a <br> right under a quote or a list item when another block is edited', () => {
+    for (const block of ['> - q\n> - r\n<br>\n', '- a\n<br>\n'])
+      expect(merge(`${block}\n~~~\nx\n~~~\n`, `new\n\n${block}\n~~~\nxy\n~~~\n`)).toContain('<br');
+  });
+
   it('keeps a <br> paragraph the user wrote in a quote that is edited', () => {
     expect(report('> a\n>\n> <br>\n>\n> b\n', '> a\n>\n> <br />\n>\n> bc\n')).toContain('<br');
   });

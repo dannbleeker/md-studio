@@ -110,7 +110,8 @@ export function dropEmptyLineMarkers(
       }
     }
     // A marker that is a whole paragraph: drop it and one blank line around it.
-    if (markers.has(start) && !keep.has(start)) {
+    const inItem = quotes === 0 && /^[ \t]/.test(line);
+    if (markers.has(start) && !keep.has(start) && !inItem) {
       const after = lines[i + 1];
       if (after !== undefined) {
         i++;

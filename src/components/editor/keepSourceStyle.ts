@@ -18,6 +18,8 @@ import { parseWithMath } from './mathNode';
 const normCache = new Map<string, string>();
 const MAX_CACHE = 4000;
 const NESTED_BREAK = /^(?:[ \t]*>.*|[ \t]+)<br/im;
+/** One right under a quote or a list item belongs to that too, without its marker. */
+const LAZY_BREAK = /^[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]).*\n<br/im;
 
 /**
  * Applies `preserveUnchangedBlocks` with Milkdown's parser/serializer, so a
@@ -30,7 +32,7 @@ const NESTED_BREAK = /^(?:[ \t]*>.*|[ \t]+)<br/im;
 export function keepSourceStyle(ctx: Ctx, oldMd: string, serialized: string): string {
   // Markers in a quote or a list item cannot be told from a `<br>` the user wrote there, so then
   // all of them stay.
-  const quotes = NESTED_BREAK.test(oldMd) ? 0 : undefined;
+  const quotes = NESTED_BREAK.test(oldMd) || LAZY_BREAK.test(oldMd) ? 0 : undefined;
   let newMd = dropEmptyLineMarkers(serialized, undefined, quotes);
   try {
     const parse = parseWithMath(ctx.get(parserCtx));

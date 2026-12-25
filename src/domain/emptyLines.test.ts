@@ -114,6 +114,12 @@ describe('dropEmptyLineMarkers', () => {
       expect(dropEmptyLineMarkers(md)).toBe(md);
   });
 
+  it('leaves a marker in a list item alone when told to', () => {
+    const md = '- a\n\n  <br />\n\nz\n';
+    expect(dropEmptyLineMarkers(md, undefined, 0)).toBe(md);
+    expect(dropEmptyLineMarkers(md)).toBe('- a\n\nz\n');
+  });
+
   it('rejects a long run of blanks in linear time', { tags: ['stress'] }, () => {
     const time = (n: number) => {
       const md = `- <br${' '.repeat(n)}x\n\n<br${' '.repeat(n)}x\n`;

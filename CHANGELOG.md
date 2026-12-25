@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Bug hunt, round 15: two leftovers
+
+- A table at the end of a nested list took the text or table below the list for
+  its next rows, in a list without blank lines.
+- A `<br>` written right under a quote or a list item could be dropped by an
+  edit elsewhere in the visual pane.
+
 ### Bug hunt, round 14: selections across table cells
 
 - A selection from one table cell into another made with the keyboard is a

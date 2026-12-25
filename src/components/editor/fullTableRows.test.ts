@@ -73,5 +73,12 @@ it('keeps the text under a table in a tight list item out of the table', async (
     const full = item.copy(item.content.addToEnd(table).append(parse('after\n').content));
     const out = ctx.get(serializerCtx)(doc.copy(Fragment.from(list.copy(Fragment.from(full)))));
     expect(out).toContain('| 1 |\n\n  after');
+    // The same under a nested list that ends in one.
+    const nested = item.copy(
+      item.content.addToEnd(list.copy(Fragment.from(item.copy(item.content.addToEnd(table)))))
+    );
+    const outer = nested.copy(nested.content.append(parse('after\n').content));
+    const deep = doc.copy(Fragment.from(list.copy(Fragment.from([outer, item]))));
+    expect(ctx.get(serializerCtx)(deep)).toContain('| 1 |\n\n  after\n- one');
   });
 });
