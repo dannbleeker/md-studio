@@ -1,34 +1,80 @@
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
-import type { Node as PmNode } from '@milkdown/kit/prose/model';
+import type { Mark, Node as PmNode } from '@milkdown/kit/prose/model';
 import { Plugin, type Transaction } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
 import { EMBED_NODE_NAME } from '@/domain/embeds';
 
+/** What to do with one line break (`size` characters); `null` leaves it out. */
+type BreakFix = {
+  pos: number;
+  size: number;
+  marks: readonly Mark[];
+  to: 'space' | 'break' | 'new' | null;
+};
+
 /**
- * Inline code holds text only. Applied over an image, a line break, a footnote
- * reference or an HTML tag, the serializer would write that node as an empty
- * code span: the image is gone from the file and the backticks run together.
- * The mark is taken off everything but text, so the code stops before such a
- * node and starts again after it. Embeds have their own rule (`fixEmbeds`).
+ * The serializer has no way to write some inline nodes where an edit can leave them.
  *
- * A heading below the second level is one line in Markdown: a paragraph of
- * several lines made into one would be written with `&#xA;` between them. Its
- * line breaks become the spaces they are shown as.
+ * Inline code holds text only. Applied over an image, a line break, a footnote
+ * reference or an HTML tag, it was written as an empty code span: the image was
+ * gone from the file and the backticks ran together. The mark is taken off
+ * everything but text, so the code stops before such a node and starts again
+ * after it. Embeds have their own rule (`fixEmbeds`).
+ *
+ * A soft line break is written as `&#xA;` where Markdown cannot hold one: at the
+ * start of a paragraph (Enter at the end of a line inside one), at the edge of
+ * bold or italic text, and in a heading below the second level. It is left out,
+ * put outside the formatting, and made a space there. The lines of a code block
+ * joined to a paragraph hold plain `\n` characters, which become such breaks.
  */
 function fixInline(before: PmNode, tr: Transaction): Transaction | null {
   const { doc } = tr;
   const start = before.content.findDiffStart(doc.content);
   const ends = before.content.findDiffEnd(doc.content);
   if (start == null || !ends) return null;
-  const softBreaks: number[] = [];
-  doc.nodesBetween(Math.min(start, ends.b), Math.max(start, ends.b), (node, pos, parent) => {
-    if (node.type.name === 'hardbreak' && node.attrs.isInline && Number(parent?.attrs.level) > 2)
-      softBreaks.push(pos);
+  const size = doc.content.size;
+  const breaks: BreakFix[] = [];
+  // One position wider: a break beside the change may be at an edge only now.
+  const from = Math.max(0, Math.min(start, ends.b) - 1);
+  const to = Math.min(size, Math.max(start, ends.b) + 1);
+  doc.nodesBetween(from, to, (node, pos, parent, index) => {
+    if (node.isText && parent && !parent.type.spec.code && node.text?.includes('\n')) {
+      if (node.marks.some((mark) => mark.type.spec.code)) return;
+      for (const run of node.text.matchAll(/\n+/g))
+        breaks.push({ pos: pos + run.index, size: run[0].length, marks: node.marks, to: 'new' });
+      return;
+    }
     if (!node.isInline || node.isText || node.type.name === EMBED_NODE_NAME) return;
-    for (const mark of node.marks) if (mark.type.spec.code) tr.removeNodeMark(pos, mark);
+    const code = node.marks.filter((mark) => mark.type.spec.code);
+    if (node.type.name === 'hardbreak' && node.attrs.isInline && parent) {
+      const prev = parent.maybeChild(index - 1);
+      const next = parent.maybeChild(index + 1);
+      const marks = node.marks.filter(
+        (mark) =>
+          !mark.type.spec.code &&
+          prev &&
+          next &&
+          mark.isInSet(prev.marks) &&
+          mark.isInSet(next.marks)
+      );
+      if (index === 0 && next) breaks.push({ pos, size: 1, marks, to: null });
+      else if (Number(parent.attrs.level) > 2) breaks.push({ pos, size: 1, marks, to: 'space' });
+      else if (marks.length < node.marks.length) breaks.push({ pos, size: 1, marks, to: 'break' });
+      return;
+    }
+    for (const mark of code) tr.removeNodeMark(pos, mark);
   });
-  for (const pos of softBreaks.reverse())
-    tr.replaceWith(pos, pos + 1, doc.type.schema.text(' ', doc.nodeAt(pos)?.marks));
+  // Back to front, so earlier positions stay valid.
+  const { schema } = doc.type;
+  for (const { pos, size: length, marks, to: kind } of breaks.reverse()) {
+    if (kind === null) tr.delete(pos, pos + length);
+    else if (kind === 'space') tr.replaceWith(pos, pos + length, schema.text(' ', marks));
+    else if (kind === 'break') tr.setNodeMarkup(pos, null, doc.nodeAt(pos)?.attrs, marks);
+    else {
+      const made = schema.nodes.hardbreak?.create({ isInline: true }, null, marks);
+      tr.replaceWith(pos, pos + length, made ?? schema.text(' ', marks));
+    }
+  }
   return tr.docChanged ? tr : null;
 }
 

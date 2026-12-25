@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Bug hunt, round 9: line breaks written as `&#xA;`
+
+- Enter at the end of a line inside a paragraph of the visual pane, bold or
+  italic text that begins or ends at a line break, and a code block joined to
+  a paragraph wrote `&#xA;` into the Markdown. They are ordinary line breaks
+  now.
+
 ### Bug hunt, round 8: making a code block out of a paragraph
 
 - A paragraph of several lines turned into a code block in the visual pane had

@@ -57,6 +57,11 @@ describe('dropEmptyLineMarkers', () => {
     );
   });
 
+  it('drops a marker right under a list nested in the item', () => {
+    expect(dropEmptyLineMarkers('- a\n  1. b\n  <br />\n\nc\n')).toBe('- a\n  1. b\n\nc\n');
+    expect(dropEmptyLineMarkers('- a\n  1. b\n     d\n  <br />\n')).toBe('- a\n  1. b\n     d\n');
+  });
+
   it('drops a marker in a quote inside a list item', () => {
     expect(dropEmptyLineMarkers('- > <br />\n\nb\n')).toBe('- >\n\nb\n');
     expect(dropEmptyLineMarkers('- a\n\n  > <br />\n')).toBe('- a\n\n  >\n');

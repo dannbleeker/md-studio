@@ -3,6 +3,7 @@ import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
 import { setBlockType, toggleMark } from '@milkdown/kit/prose/commands';
 import { TextSelection } from '@milkdown/kit/prose/state';
+import type { EditorView } from '@milkdown/kit/prose/view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inlineGuards } from './inlineGuards';
 
@@ -64,5 +65,39 @@ describe('a paragraph of several lines made into a small heading', () => {
       return ctx.get(serializerCtx)(view.state.doc);
     });
     expect(written).toBe('### one two\n');
+  });
+});
+
+describe('a line break inside a paragraph', () => {
+  /** The Markdown of `one⏎two⏎three` after `edit`, given the position after `one`. */
+  const edited = async (edit: (view: EditorView, after: number) => void) => {
+    await toggled('one\ntwo\nthree\n', 0);
+    return editor?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      edit(view, 4);
+      return ctx.get(serializerCtx)(view.state.doc);
+    });
+  };
+
+  it('goes when Enter splits the paragraph in front of it', async () => {
+    expect(await edited((view, after) => view.dispatch(view.state.tr.split(after)))).toBe(
+      'one\n\ntwo\nthree\n'
+    );
+  });
+
+  it('stays outside bold text that begins or ends with it', async () => {
+    const bold = (from: number, to: number) => (view: EditorView) => {
+      const strong = view.state.schema.marks.strong;
+      if (strong) view.dispatch(view.state.tr.addMark(from, to, strong.create()));
+    };
+    expect(await edited(bold(4, 8))).toBe('one\n**two**\nthree\n');
+    expect(await edited(bold(5, 9))).toBe('one\n**two**\nthree\n');
+    expect(await edited(bold(1, 8))).toBe('**one\ntwo**\nthree\n');
+  });
+
+  it('is what a newline character in the text becomes', async () => {
+    expect(await edited((view) => view.dispatch(view.state.tr.insertText('x\n\ny', 4)))).toBe(
+      'onex\ny\ntwo\nthree\n'
+    );
   });
 });

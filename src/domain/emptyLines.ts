@@ -73,8 +73,14 @@ export function dropEmptyLineMarkers(
       const after = lines[i + 1] ?? '';
       // A paragraph of its own in a list item: text right above or below would make it a break in that.
       if (INDENTED_MARKER.test(line) && (after.trim() === '' || LIST_LINE.test(after))) {
-        const above = out.at(-1)?.trim() ?? '';
-        if (above === '' || (start > 0 && inCode(code, start - 2))) {
+        const last = out.at(-1) ?? '';
+        const above = last.trim();
+        const indent = (l: string) => l.length - l.trimStart().length;
+        // Under a list nested in the item, whose text stands further in.
+        const underNested = LIST_LINE.test(last)
+          ? indent(last) >= indent(line)
+          : indent(last) > indent(line);
+        if (above === '' || underNested || (start > 0 && inCode(code, start - 2))) {
           if (above === '' && after === '' && i + 1 < lines.length) {
             i++;
             pos += 1;
