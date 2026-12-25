@@ -13,11 +13,15 @@ export function reportFormat(state: EditorState): void {
     const type = schema.marks[name];
     if (!type) return false;
     if (empty) return !!type.isInSet(state.storedMarks ?? $from.marks());
+    // A selection without any text (an image, a rule) has no formatting to show.
+    let some = false;
     let all = true;
     state.doc.nodesBetween(from, to, (node) => {
-      if (node.isText && !type.isInSet(node.marks)) all = false;
+      if (!node.isText) return;
+      some = true;
+      if (!type.isInSet(node.marks)) all = false;
     });
-    return all;
+    return some && all;
   };
   const linkMark = schema.marks.link?.isInSet(
     empty ? $from.marks() : state.doc.resolve(from + 1).marks()

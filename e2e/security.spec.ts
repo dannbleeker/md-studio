@@ -175,3 +175,40 @@ test('the format toolbar cannot overwrite a document the visual pane can’t sho
   await page.waitForTimeout(500);
   expect(await textContent(page)).toBe(doc);
 });
+
+test('a diagram that would load a web image is not drawn while web images are off', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  await page.route(/^https:\/\/images\.invalid\//, (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ status: 404 });
+  });
+  await newDocument(page);
+  await setText(
+    page,
+    [
+      '```mermaid',
+      'flowchart TD',
+      '  A@{ img: "https://images.invalid/a.png", label: "x" }',
+      '```',
+      '',
+      '```mermaid',
+      'stateDiagram-v2',
+      '  [*] --> S',
+      '  classDef m background-image:url(https://images.invalid/b.png)',
+      '  class S m',
+      '```',
+      '',
+      '```mermaid',
+      'flowchart TD',
+      '  A --> B',
+      '```',
+    ].join('\n')
+  );
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await expect(page.locator('.read-diagram.is-ready')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.locator('.read-diagram.is-error')).toHaveCount(2);
+  await expect(page.locator('.read-diagram.is-error').first()).toContainText('Settings');
+  expect(asked).toEqual([]);
+});

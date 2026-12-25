@@ -17,25 +17,66 @@ const MAX_VALUE = 200;
 const TAG_KEYS = new Set(['tags', 'tag', 'keywords', 'categories']);
 
 const KEY_LINE = /^([A-Za-z_][\w -]{0,40}):[ \t]*(.*)$/;
-const LIST_ITEM = /^[ \t]+-[ \t]+(.*)$/;
+/** YAML lets a key's list stand at the key's own indent. */
+const LIST_ITEM = /^[ \t]*-[ \t]+(.*)$/;
 
 function unquote(raw: string): string {
   const value = raw.trim();
-  if (value.length >= 2 && value.startsWith("'") && value.endsWith("'"))
-    return value.slice(1, -1).replaceAll("''", "'");
-  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"'))
-    return value.slice(1, -1).replace(/\\(["\\])/g, '$1');
-  // A trailing comment is only a comment on an unquoted value.
-  const comment = value.indexOf(' #');
+  const end = quoteEnd(value, 0);
+  // Only a comment may follow the closing quote; anything else is not a quoted value.
+  if (end > 0 && /^(?:\s+#.*)?$/.test(value.slice(end))) {
+    const inner = value.slice(1, end - 1);
+    return value[0] === "'" ? inner.replaceAll("''", "'") : inner.replace(/\\(["\\])/g, '$1');
+  }
+  const comment = value.search(/[ \t]#/);
   return (comment < 0 ? value : value.slice(0, comment)).trim();
 }
 
-function splitInline(list: string): string[] {
-  return list
-    .split(',')
-    .map((item) => unquote(item))
-    .filter((item) => item !== '');
+/** Just past the quoted text starting at `at`, or -1 when none does (or it is never closed). */
+function quoteEnd(text: string, at: number): number {
+  const quote = text[at];
+  if (quote !== "'" && quote !== '"') return -1;
+  for (let i = at + 1; i < text.length; i++) {
+    if (quote === '"' && text[i] === '\\') i++;
+    else if (text[i] === quote) {
+      if (quote === "'" && text[i + 1] === "'") i++;
+      else return i + 1;
+    }
+  }
+  return -1;
 }
+
+/**
+ * The items of `[a, "b, c"] # comment`, or null when the text is not such a
+ * list. Commas and brackets inside quotes belong to the item.
+ */
+function splitInline(text: string): string[] | null {
+  if (!text.startsWith('[')) return null;
+  const items: string[] = [];
+  let from = 1;
+  // Only blanks so far in this item: a quote here opens a quoted one, later it is an apostrophe.
+  let empty = true;
+  for (let i = 1; i < text.length; i++) {
+    const ch = text[i];
+    if (ch !== ',' && ch !== ']') {
+      if (empty && (ch === "'" || ch === '"')) {
+        const end = quoteEnd(text, i);
+        if (end > 0) i = end - 1;
+      }
+      if (ch !== ' ' && ch !== '\t') empty = false;
+      continue;
+    }
+    items.push(unquote(text.slice(from, i)));
+    from = i + 1;
+    empty = true;
+    if (ch === ']')
+      return /^\s*(?:#.*)?$/.test(text.slice(from)) ? items.filter((item) => item !== '') : null;
+  }
+  return null;
+}
+
+/** A `[` list that goes on over the next lines: too much YAML for a card. */
+const isOpenList = (value: string): boolean => value.startsWith('[') && !value.includes(']');
 
 /** Null when the block holds nothing worth a card. */
 export function parseFrontMatterCard(yaml: string): FrontMatterCard | null {
@@ -49,7 +90,8 @@ export function parseFrontMatterCard(yaml: string): FrontMatterCard | null {
     const key = (match[1] ?? '').trim();
     const rest = (match[2] ?? '').trim();
     let values: string[];
-    if (rest === '') {
+    const inline = splitInline(rest);
+    if (rest === '' || rest.startsWith('#')) {
       values = [];
       while (i + 1 < lines.length) {
         const item = LIST_ITEM.exec(lines[i + 1] ?? '');
@@ -57,9 +99,9 @@ export function parseFrontMatterCard(yaml: string): FrontMatterCard | null {
         values.push(unquote(item[1] ?? ''));
         i++;
       }
-    } else if (rest.startsWith('[') && rest.endsWith(']')) {
-      values = splitInline(rest.slice(1, -1));
-    } else if (/^[|>][-+0-9]*$/.test(rest) || rest.startsWith('{')) {
+    } else if (inline) {
+      values = inline;
+    } else if (/^[|>][-+0-9]*(?:\s+#.*)?$/.test(rest) || rest.startsWith('{') || isOpenList(rest)) {
       continue;
     } else {
       values = [unquote(rest)];

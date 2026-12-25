@@ -71,7 +71,7 @@ describe('findMath', () => {
     for (const unit of ['$a ', '$a$ ', '$$', '$\\', '$a\n']) {
       time(unit.repeat(2000));
       const small = Math.max(time(unit.repeat(40_000)), 1);
-      expect(time(unit.repeat(80_000)), unit).toBeLessThan(small * 6);
+      expect(time(unit.repeat(160_000)), unit).toBeLessThan(small * 10);
     }
   });
 });

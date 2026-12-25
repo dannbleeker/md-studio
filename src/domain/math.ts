@@ -1,4 +1,4 @@
-import { codeRanges, inCode } from './codeRegions';
+import { codeRanges, escapedAt, inCode } from './codeRegions';
 import { frontMatterEnd } from './frontMatter';
 
 /**
@@ -26,13 +26,6 @@ export type MathSpan = {
 
 const MAX_INLINE = 1000;
 const MAX_DISPLAY = 20_000;
-
-/** A backslash before `at` that is not itself escaped makes the character at `at` literal. */
-function escapedAt(text: string, at: number): boolean {
-  let n = 0;
-  while (at - n - 1 >= 0 && text[at - n - 1] === '\\') n++;
-  return n % 2 === 1;
-}
 
 const isSpace = (ch: string | undefined): boolean => ch === undefined || /\s/.test(ch);
 const isDigit = (ch: string | undefined): boolean => ch !== undefined && ch >= '0' && ch <= '9';

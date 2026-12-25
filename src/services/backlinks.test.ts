@@ -36,6 +36,23 @@ describe('findBacklinks', () => {
     expect(after.paths).toContain('Other/E.md');
   });
 
+  it('skips a note that cannot be read to the end', async () => {
+    const vault = fakeVault(files);
+    const file = vault.file('Notes/A.md');
+    const getFile = file.getFile.bind(file);
+    file.getFile = async () =>
+      Object.assign(await getFile(), {
+        text: () => Promise.reject(new DOMException('gone', 'NotReadableError')),
+      });
+    const result = await findBacklinks(
+      vault.root,
+      ['Notes/A.md', 'Notes/B.md', 'Notes/Target.md'],
+      'Notes/Target.md',
+      signal()
+    );
+    expect(result.paths).toEqual(['Notes/B.md']);
+  });
+
   it('stops when aborted', async () => {
     const vault = fakeVault(files);
     const controller = new AbortController();

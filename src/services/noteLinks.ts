@@ -87,12 +87,15 @@ export async function followNoteLink(target: {
   if (res.state === 'scanning') return void showToast(t('link.scanning'));
   if (res.state === 'missing') return void showToast(t('link.noteMissing', { name }));
   if (res.state === 'unavailable') return void showToast(t('link.noteUnavailable'));
-  await navigateToNote(res.handle);
+  if (!(await navigateToNote(res.handle))) return;
   const { fragment } = target;
   if (fragment) {
     // The tab switch shows the note a moment later; best effort.
     const slug = headingSlug(fragment);
-    setTimeout(() => scrollToHeadingSlug(slug), 300);
+    const { loadId } = useStore.getState();
+    setTimeout(() => {
+      if (useStore.getState().loadId === loadId) scrollToHeadingSlug(slug);
+    }, 300);
   }
 }
 

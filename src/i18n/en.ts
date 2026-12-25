@@ -255,6 +255,7 @@ export const en = {
   'folder.linkedFrom': 'Linked from',
   'folder.linkedFromNone': 'No other note links here.',
   'folder.linkedFromWorking': 'Looking…',
+  'folder.linkedFromFailed': 'The notes could not be searched.',
   'folder.linkedFromMany': 'Only the first notes were searched.',
   'folder.linkedFromOutside': 'This note is not in the open folder.',
   'nav.back': 'Back',
@@ -268,6 +269,8 @@ export const en = {
   'read.copyLink': 'Copy a link to this section',
   'read.diagram': 'Diagram',
   'read.diagramDrawing': 'Drawing the diagram…',
+  'read.diagramBlocked':
+    'Not drawn: this diagram can load images from the web, which Settings has turned off. The source is shown below.',
   'read.diagramFailed': 'Could not draw this diagram. The source is shown below.',
   'read.linkCopied': 'Copied a link to the section',
   'read.preview.missing': 'This note could not be read.',

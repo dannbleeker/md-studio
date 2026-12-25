@@ -11,7 +11,7 @@ export function useFocusModeEscape(): void {
   useEffect(() => {
     if (!focusMode) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || modalOpen()) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || modalOpen()) return;
       useUiStore.getState().setFocusMode(false);
     };
     window.addEventListener('keydown', onKeyDown);

@@ -49,7 +49,9 @@ export function withMathPlaceholders(markdown: string): string {
 
 export type Piece = { text: string } | { math: string };
 
-const PATTERN = /[id]((?:[0-9a-f]{4}){1,5000})/g;
+// No length limit: findMath decides how long a formula may be, and a word that is not read
+// back would leave its hex digits in the document.
+const PATTERN = /[id]([0-9a-f]+)/g;
 
 /** Whether `text` holds a placeholder. */
 export const hasPlaceholder = (text: string): boolean => text.includes(OPEN);

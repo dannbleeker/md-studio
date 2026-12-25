@@ -23,6 +23,25 @@ export const editors: {
   linkedScrollPausedUntil: number;
 } = { text: null, visual: null, milkdown: null, lastFocused: 'text', linkedScrollPausedUntil: 0 };
 
+const registered = new Set<() => void>();
+
+/** Says that a pane put its editor in `editors` (or took it out). */
+export function editorsChanged(): void {
+  for (const listener of [...registered]) listener();
+}
+
+/**
+ * Runs `listener` whenever an editor comes or goes: the visual one is built
+ * asynchronously and rebuilt after a parse failure, so a feature that
+ * attaches to it can't assume it is there when it mounts.
+ */
+export function onEditorsChanged(listener: () => void): () => void {
+  registered.add(listener);
+  return () => {
+    registered.delete(listener);
+  };
+}
+
 /** A pane hidden by the current view mode (its scroll offset reads as 0). */
 export const isHidden = (el: Element): boolean => el.closest('[hidden]') !== null;
 

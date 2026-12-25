@@ -2,6 +2,7 @@ import { Marked } from 'marked';
 import { ATTACHMENT_SCHEME, parseSizeFragment } from '@/domain/embedExport';
 import type { HtmlTheme } from '@/domain/exportFormats';
 import { isRasterDataUrl, isWebImage } from '@/domain/imagePaths';
+import { headingSlug } from '@/domain/linkTarget';
 import { t } from '@/i18n';
 import type { ExportImage } from './exportImages';
 
@@ -14,23 +15,12 @@ const escapeHtml = (s: string) =>
 /** Link targets that can't run script when the exported page is opened. */
 const SAFE_URL = /^(?:https?:|mailto:|tel:|#|\/|\.{0,2}\/|[^:]*$)/i;
 
-/**
- * Raw HTML in the source is shown as text, not rendered, and script-capable
- * URLs (javascript:, data: other than raster images, …) are dropped: an
- * exported page should never run code that came from a document someone
- * sent you.
- */
 /** Heading ids already used in the page being rendered (reset per export). */
 let usedIds = new Map<string, number>();
 
-/** A GitHub-style anchor id, so `[jump](#usage)` links inside the page work. */
+/** The id the app's own section links use, so `[jump](#usage)` links inside the page work. */
 function headingId(text: string): string {
-  const base =
-    text
-      .toLowerCase()
-      .trim()
-      .replace(/[^\p{L}\p{N}\s-]/gu, '')
-      .replace(/\s+/g, '-') || 'section';
+  const base = headingSlug(text) || 'section';
   // `# a`, `# a`, `# a-1` must not give two `a-1`s: a numbered id can
   // collide with a heading that already reads that way.
   let seen = usedIds.get(base) ?? 0;
@@ -107,6 +97,12 @@ function embeddedImage(href: string, text: string, title: string): string | null
   return `<img src="data:${image.mime ?? MIME[image.type]};base64,${base64(image.bytes)}" alt="${escapeHtml(text)}"${size}${title}${kind}>`;
 }
 
+/**
+ * Raw HTML in the source is shown as text, not rendered, and script-capable
+ * URLs (javascript:, data: other than raster images, …) are dropped: an
+ * exported page should never run code that came from a document someone
+ * sent you.
+ */
 const marked = new Marked({
   gfm: true,
   renderer: {

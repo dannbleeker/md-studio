@@ -373,4 +373,17 @@ describe('markdownToPdf', () => {
     expect(direct.get('SUB')).toBe('0.42 0.45 0.5');
     expect(later.get('LATER')).toBe(later.get('T'));
   });
+
+  it('drops characters without a glyph from a long word in linear time', {
+    tags: ['stress'],
+  }, async () => {
+    const time = async (n: number) => {
+      const start = performance.now();
+      await markdownToPdf({ sources: ['x'.repeat(200) + '\u6f22'.repeat(n)], title: 'T' });
+      return performance.now() - start;
+    };
+    await time(500);
+    const small = Math.max(await time(2000), 20);
+    expect(await time(8000)).toBeLessThan(small * 10);
+  });
 });

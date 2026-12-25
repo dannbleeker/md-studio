@@ -80,6 +80,20 @@ describe('front matter parse (Pandoc rules, as frontMatterEnd)', () => {
     expect(doc.child(1).textContent).toBe('Intro paragraph.');
   });
 
+  it('reads lists and quotes below a rule that opens the document', () => {
+    expect(types(parse('---\n\nIntro\n\n- a\n- b\n\n> quote\n'))).toEqual([
+      'hr',
+      'paragraph',
+      'bullet_list',
+      'blockquote',
+    ]);
+    expect(types(parse('---\ntitle: never closed\n\n1. a\n'))).toEqual([
+      'hr',
+      'paragraph',
+      'ordered_list',
+    ]);
+  });
+
   it('leaves ordinary front matter alone', () => {
     const md = '---\ntitle: Post\n---\n\n# Title\n';
     const doc = parse(md);

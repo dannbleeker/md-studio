@@ -37,8 +37,6 @@ const WANTS: Record<ExportFormat, TypesetWants> = {
   txt: { inlineMath: false, displayMath: false, diagrams: false },
 };
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 const EMPTY = new Uint8Array(0);
 const MAX_DIAGRAM_WIDTH = 800;
 
@@ -99,8 +97,11 @@ export async function typesetForExport(
       continue;
     }
     // Not drawn: the text it was, as it was written.
-    const pattern = new RegExp(`!\\[[^\\]]*\\]\\(${escapeRegExp(item.id)}\\)`);
-    out = out.replace(pattern, () => item.raw);
+    // The alt text holds no bracket, so its `![` is the nearest one before the link.
+    const link = out.indexOf(`](${item.id})`);
+    const from = out.lastIndexOf('![', link);
+    if (link >= 0 && from >= 0)
+      out = out.slice(0, from) + item.raw + out.slice(link + item.id.length + 3);
   }
   return { markdown: out, images };
 }

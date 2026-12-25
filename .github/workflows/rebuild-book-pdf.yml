@@ -24,6 +24,7 @@ on:
       - 'scripts/build-guide-pdf.mjs'
       - 'USER_GUIDE.md'
       - 'scripts/lib/bookChapters.mjs'
+      - 'src/services/export/markdownPdf.mjs'
   workflow_dispatch:
 
 jobs:

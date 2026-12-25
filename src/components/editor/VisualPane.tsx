@@ -11,15 +11,13 @@ import {
 import type { Ctx } from '@milkdown/kit/ctx';
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { history } from '@milkdown/kit/plugin/history';
-import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
-import { Plugin } from '@milkdown/kit/prose/state';
+import { Plugin, type Transaction } from '@milkdown/kit/prose/state';
 import { getMarkdown } from '@milkdown/kit/utils';
 import { search } from 'prosemirror-search';
 import { useEffect, useRef } from 'react';
 import { EMBED_NODE_NAME } from '@/domain/embeds';
-import { dropEmptyLineMarkers } from '@/domain/emptyLines';
 import { withMathPlaceholders } from '@/domain/mathPlaceholder';
 import { rememberPosition } from '@/domain/readPositions';
 import { buildAnchors, fromAnchorPosition, toAnchorPosition } from '@/domain/scrollMap';
@@ -32,25 +30,41 @@ import { showToast } from '@/store/ui';
 import { registerViewPart } from '@/store/viewState';
 import { applyFull, applyIncremental } from './applyMarkdown';
 import { boundedMarkerCheck } from './boundedMarkerCheck';
+import { clearVisualHistory } from './clearHistory';
 import { clickSelection } from './clickSelection';
-import { editors, isHidden, restoreScroll, visualHeadings } from './editorRegistry';
+import { editors, editorsChanged, isHidden, restoreScroll, visualHeadings } from './editorRegistry';
 import { configureEmbedStringify, embeds, remarkEmbeds } from './embedNode';
 import { embedNodeView } from './embedView';
+import { enterKey } from './enterKey';
 import { reportFormat } from './formatState';
 import { frontMatter, remarkFrontMatter } from './frontMatter';
+import { configureTableStringify, fullTableRows } from './fullTableRows';
 import { visualPaneImagePlugin } from './imageSupport';
 import { imageTitleFix } from './imageTitleFix';
 import { imageNodeView } from './imageView';
+import { inlineGuards } from './inlineGuards';
 import { keepSourceStyle } from './keepSourceStyle';
 import { remarkMath } from './mathNode';
 import { loadReadExtras, readHost } from './readHost';
 import type { ScrollAdapter } from './scrollAdapter';
+import { tablePaste } from './tablePaste';
 import { createVisualSync, type SyncState } from './visualSync';
 
 /** Read view's extras load after the first paint, so typing never waits for them. */
 const READ_EXTRAS_DELAY_MS = 1500;
 
 type Props = { onAdapter: (adapter: ScrollAdapter | null) => void };
+
+/** How long typing in the pane rests before the Markdown follows. */
+const REPORT_DELAY = 200;
+
+/** Whether the user made this change; a plugin's follow-up counts as what it follows. */
+const isUserEdit = (tr: Transaction): boolean => {
+  const root: Transaction = tr.getMeta('appendedTransaction') ?? tr;
+  return (
+    tr.docChanged && tr.getMeta('addToHistory') !== false && root.getMeta('addToHistory') !== false
+  );
+};
 
 export function VisualPane({ onAdapter }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -61,8 +75,9 @@ export function VisualPane({ onAdapter }: Props) {
     const scrollEl = scroller.current;
     if (!rootEl || !scrollEl) return;
     let editor: Editor | null = null;
-    /** A user edit not yet reported to the store (see the listener below). */
+    /** A user edit not yet reported to the store (see `flush`). */
     let unreported = false;
+    let reportTimer: ReturnType<typeof setTimeout> | undefined;
     /**
      * The pane shows an empty placeholder for a document it can't parse.
      * Nothing may reach the store from it: serializing that empty tree
@@ -78,8 +93,16 @@ export function VisualPane({ onAdapter }: Props) {
       unreported = false;
       if (failed) return;
       const previous = useStore.getState().doc.markdown;
-      const serialized = dropEmptyLineMarkers(markdown);
-      useStore.getState().setMarkdown(keepSourceStyle(ctx, previous, serialized), 'visual');
+      useStore.getState().setMarkdown(keepSourceStyle(ctx, previous, markdown), 'visual');
+    };
+
+    /**
+     * Reports the document as it is now, `REPORT_DELAY` after the last user edit or as soon as
+     * something needs it. Not Milkdown's own listener: that compares with the last user edit it
+     * saw, so an edit that came back to the same text after one in the text pane went unnoticed.
+     */
+    const flush = () => {
+      if (unreported) editor?.action((ctx) => report(ctx, getMarkdown()(ctx)));
     };
 
     const create = (initial: string) =>
@@ -94,17 +117,21 @@ export function VisualPane({ onAdapter }: Props) {
             ...plugins,
             search(),
             new Plugin({ view: () => ({ update: (view) => reportFormat(view.state) }) }),
-            // A user edit the debounced listener hasn't reported yet. Store
-            // updates are applied with addToHistory false and don't count.
+            // A user edit waits a moment to be reported. Store updates are applied with
+            // addToHistory false and don't count, nor does what plugins append to them.
             new Plugin({
               appendTransaction: (trs) => {
-                if (trs.some((tr) => tr.docChanged && tr.getMeta('addToHistory') !== false))
+                if (trs.some(isUserEdit)) {
                   unreported = true;
+                  clearTimeout(reportTimer);
+                  reportTimer = setTimeout(flush, REPORT_DELAY);
+                }
                 return null;
               },
             }),
             visualPaneImagePlugin(() => editor),
             clickSelection,
+            enterKey,
             readHost,
           ]);
           ctx.update(remarkPluginsCtx, (plugins) => [
@@ -114,8 +141,10 @@ export function VisualPane({ onAdapter }: Props) {
             remarkEmbeds,
             remarkMath,
             boundedMarkerCheck,
+            fullTableRows,
           ]);
           configureEmbedStringify(ctx);
+          configureTableStringify(ctx);
           ctx.update(nodeViewCtx, (views) => {
             const image: (typeof views)[number] = ['image', imageNodeView];
             const embed: (typeof views)[number] = [EMBED_NODE_NAME, embedNodeView];
@@ -131,21 +160,15 @@ export function VisualPane({ onAdapter }: Props) {
             // Read view shows the document without letting it be changed.
             editable: () => useStore.getState().viewMode !== 'read',
           }));
-          ctx.get(listenerCtx).markdownUpdated((listenerCtx) => {
-            // Already flushed, or fired after a load (another tab, a reload
-            // from disk): nothing of the user's to report. The listener's
-            // own Markdown is the last user transaction's document, from
-            // before any text-pane edits applied since: report the current one.
-            if (unreported) report(listenerCtx, getMarkdown()(listenerCtx));
-          });
         })
         .use(commonmark)
+        .use(tablePaste)
         .use(gfm)
         .use(frontMatter)
         .use(embeds)
+        .use(inlineGuards)
         .use(history)
         .use(clipboard)
-        .use(listener)
         .create();
 
     const read = (state = useStore.getState()): SyncState => ({
@@ -194,6 +217,7 @@ export function VisualPane({ onAdapter }: Props) {
           editors.milkdown = null;
         }
         editor = next;
+        editorsChanged();
       },
       applyFull,
       applyIncremental,
@@ -218,6 +242,12 @@ export function VisualPane({ onAdapter }: Props) {
       return visualHeadings(pm).map((el) => el.getBoundingClientRect().top - base);
     };
 
+    const resumeTimers: ReturnType<typeof setTimeout>[] = [];
+    /** The tries still to come are for the document they were set for, not the next one shown. */
+    const stopResuming = () => {
+      for (const timer of resumeTimers.splice(0)) clearTimeout(timer);
+    };
+
     // Where the reader had got to in each file, kept across sessions: a file
     // opens again where it was left, unless the reader has already moved.
     let positions = loadReadPositions();
@@ -225,6 +255,7 @@ export function VisualPane({ onAdapter }: Props) {
     // Scroll events right after a load are the page being replaced, not the reader moving.
     let holdSavingUntil = 0;
     const resume = (handleId: string | null) => {
+      stopResuming();
       holdSavingUntil = performance.now() + 1500;
       userScrolled = false;
       const saved = handleId ? positions[handleId] : undefined;
@@ -240,7 +271,6 @@ export function VisualPane({ onAdapter }: Props) {
       // The layout settles for a while (images, embeds): try again as it does.
       for (const delay of [60, 350, 1000]) resumeTimers.push(setTimeout(apply, delay));
     };
-    const resumeTimers: ReturnType<typeof setTimeout>[] = [];
     let saveTimer: ReturnType<typeof setTimeout> | null = null;
     const onScroll = () => {
       if (saveTimer !== null) clearTimeout(saveTimer);
@@ -251,7 +281,8 @@ export function VisualPane({ onAdapter }: Props) {
           buildAnchors(headingOffsets(), scrollEl.scrollHeight),
           scrollEl.scrollTop
         );
-        positions = rememberPosition(positions, handleId, where, Date.now());
+        // Read again: another window of the app may have saved places of its own since.
+        positions = rememberPosition(loadReadPositions(), handleId, where, Date.now());
         saveReadPositions(positions);
       }, 500);
     };
@@ -291,6 +322,8 @@ export function VisualPane({ onAdapter }: Props) {
       }
       printFrontMatter(state.settings.exportFrontMatter);
       if (state.loadId !== prev.loadId) {
+        stopResuming();
+        if (editors.visual) clearVisualHistory(editors.visual);
         restoreScroll(scrollEl, state.restoreView?.visualScroll ?? 0);
         // A tab visited before keeps its own spot; a file opened fresh resumes.
         if (!state.restoreView) resume(state.handleId);
@@ -306,9 +339,6 @@ export function VisualPane({ onAdapter }: Props) {
     };
     rootEl.addEventListener('focusin', onFocus);
 
-    const flush = () => {
-      if (unreported) editor?.action((ctx) => report(ctx, getMarkdown()(ctx)));
-    };
     const unregisterFlush = registerFlush(flush);
     // Ctrl+P and the Print command go through printDocument; the browser's menu
     // only fires beforeprint, which can still update the tree synchronously.
@@ -325,6 +355,7 @@ export function VisualPane({ onAdapter }: Props) {
     return () => {
       // Whatever unmounts the pane, an edit still in its debounce is reported, not lost.
       flush();
+      clearTimeout(reportTimer);
       onAdapter(null);
       unsubscribe();
       unregisterView();
@@ -335,7 +366,7 @@ export function VisualPane({ onAdapter }: Props) {
       scrollEl.removeEventListener('scroll', onScroll);
       for (const type of userEvents) scrollEl.removeEventListener(type, noteUserScroll);
       if (saveTimer !== null) clearTimeout(saveTimer);
-      for (const timer of resumeTimers) clearTimeout(timer);
+      stopResuming();
       sync.dispose();
     };
   }, [onAdapter]);

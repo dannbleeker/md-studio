@@ -98,15 +98,15 @@ docs/guide/    the practitioner book (CC BY-NC 4.0)
   A full parse also runs 2.5 s after the last incremental update, or as
   soon as the visual pane is focused, so the panes can't drift. Hidden in text-only view,
   the visual pane skips updates and catches up when shown.
-  Milkdown's listener skips such transactions, so nothing echoes back and the
+  VisualPane does not count such transactions as user edits, so nothing echoes back and the
   user's source formatting is never rewritten by a text-side edit.
 - **Documents too deep to parse:** `domain/nesting.ts` flags nesting far
-  beyond real documents (brackets, quotes, emphasis runs). Such a document
+  beyond real documents (brackets, quotes, lists, emphasis runs). Such a document
   is never parsed: the visual pane goes inert with a notice, and TextPane
   drops its language compartment (off in the same transaction, back on in
   a later one). A parse that still throws rebuilds the visual pane empty
   and inert the same way.
-- **Visual → text:** Milkdown's `markdownUpdated` (debounced 200 ms) calls
+- **Visual → text:** VisualPane's own timer (200 ms after the last edit) calls
   `setMarkdown(md, 'visual')`, but only for user edits (an `unreported`
   flag set by a ProseMirror plugin). `store/flush.ts` lets anything that
   reads or replaces the document (save, tab switch, close, page hide,
@@ -115,6 +115,10 @@ docs/guide/    the practitioner book (CC BY-NC 4.0)
   (`domain/textDiff.ts`) tagged `FROM_STORE` (not echoed, not in this
   pane's undo history), so the cursor and scroll position survive and
   Ctrl+Z in each pane undoes only that pane's own edits.
+- **Tables in a paste** go through our own code, not `prosemirror-tables`,
+  which knows one kind of row: `pastedTables.ts` rewrites the HTML to what a
+  Markdown table can hold, `tablePaste.ts` (used before the GFM preset) puts
+  cells where the cursor is.
 - **Source style is kept:** Milkdown re-serializes the whole document on
   every visual edit; `keepSourceStyle` (editor/) merges that with the old
   source via `domain/preserveBlocks.ts`, keeping the original text of every
@@ -155,8 +159,9 @@ that keep it safe:
   (`configureEmbedStringify` delegates to Milkdown's handler); keep that
   differential test green.
 - **One code-region detector** (`domain/codeRegions.ts`) serves the
-  scanner, export and the banner, so they agree with the visual pane on
-  what is code. Do not add a second fence or code-span scanner.
+  scanner, export, the banner and the headings (`headingSpans`), so they
+  agree with the visual pane on what is code and what is a heading. Do not
+  add a second fence, block or code-span scanner.
 - **Async lives in the node views.** Resolving a file, reading a note or
   loading media never touches the document. Views defer work until they
   scroll into view (`IntersectionObserver`), and print flushes it
@@ -220,6 +225,9 @@ that keep it safe:
   chunks are named `diagram-` by `vite.config.ts` (`DIAGRAM_PACKAGES`) and
   cached at runtime. Check `precache N entries` in the build output after a
   dependency change. Diagrams go through an `<img>` data URL.
+  Mermaid draws in the live page first, where an image or a style can load from
+  the web, so `drawDiagram` refuses such a source while web images are off
+  (`domain/diagramSources.ts`). Never call Mermaid around it.
 - **Folder mode** reuses the attachments scan: the folder is stored as the
   vault folder `dir:folder-mode`, so notes opened from it adopt it
   (`adoptKnownRoot`). `pruneHandles` keeps `FOLDER_OWNER`. `services/folder`

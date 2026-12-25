@@ -2,6 +2,7 @@ import type { Node as PmNode } from '@milkdown/kit/prose/model';
 import { Decoration } from '@milkdown/kit/prose/view';
 import { textHash } from '@/domain/textHash';
 import { MAX_DIAGRAM_CHARS } from '@/services/mermaid';
+import { useStore } from '@/store';
 import { diagramElement, pageIsDark } from './diagramBox';
 
 /**
@@ -11,6 +12,8 @@ import { diagramElement, pageIsDark } from './diagramBox';
  */
 export function mermaidDecorations(doc: PmNode): Decoration[] {
   const out: Decoration[] = [];
+  // A diagram held back for loading from the web is drawn once the setting allows it.
+  const { webImages } = useStore.getState().settings;
   doc.descendants((node, pos) => {
     if (node.type.name !== 'code_block') return true;
     const language = String(node.attrs.language ?? '')
@@ -22,7 +25,7 @@ export function mermaidDecorations(doc: PmNode): Decoration[] {
     out.push(
       Decoration.widget(pos, () => diagramElement(source), {
         side: -1,
-        key: `diagram-${textHash(source)}-${pageIsDark() ? 'd' : 'l'}`,
+        key: `diagram-${textHash(source)}-${pageIsDark() ? 'd' : 'l'}${webImages ? 'w' : ''}`,
         ignoreSelection: true,
       })
     );

@@ -568,3 +568,10 @@ describe('selectNoteContent: many embeds of one large note', () => {
     expect(select('# A\n\none\n', 'A')).toBe('# A\n\none');
   });
 });
+
+describe('code that opens on the line of a list marker', () => {
+  it('does not hide the block ids after it', () => {
+    const note = '- ```\n  x\n  ```\n\nFirst\n\nWanted ^id\n';
+    expect(select(note, '^id')).toBe('Wanted');
+  });
+});

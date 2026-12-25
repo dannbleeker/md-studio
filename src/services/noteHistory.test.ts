@@ -100,6 +100,16 @@ describe('note history', () => {
     expect(names().at(-1)).toBe('b.md');
   });
 
+  it('does not record a note that could not be opened', async () => {
+    useStore.setState({ fileHandle: handle('home.md') });
+    broken.add('gone.md');
+    expect(await navigateToNote(handle('gone.md'))).toBe(false);
+    expect(useNavHistory.getState()).toEqual({ canBack: false, canForward: false });
+    expect(await navigateToNote(handle('a.md'))).toBe(true);
+    await goBack();
+    expect(names()).toEqual(['a.md', 'home.md']);
+  });
+
   it('takes one step at a time when the key repeats', async () => {
     useStore.setState({ fileHandle: handle('home.md') });
     await navigateToNote(handle('a.md'));

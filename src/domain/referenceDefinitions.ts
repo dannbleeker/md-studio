@@ -9,10 +9,15 @@ import { type BlockRange, splitBlocks } from './preserveBlocks';
  * agree on what counts as one.
  */
 
-/** A line that starts a link reference definition. */
-const DEFINITION = /^ {0,3}\[[^\]]+\]:/m;
+/**
+ * A line that starts a link reference definition. The label holds no bare `[`, as in
+ * CommonMark: it may run over a line break, so without that every line of a text full of
+ * unclosed `[` would be read to the end of the document. One inside a quote or a list item
+ * counts for the whole document too, so those markers may come first.
+ */
+const DEFINITION = /^ {0,3}(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*\[(?:[^[\]\\]|\\[\s\S])+\]:/m;
 /** A definition line with a destination (`[id]: url`). */
-const DEFINITION_LINE = /^ {0,3}\[[^\]]+\]:\s*\S/;
+const DEFINITION_LINE = /^ {0,3}\[(?:[^[\]\\]|\\[\s\S])+\]:\s*\S/;
 
 /** True when the text contains a link reference definition. */
 export const hasReferenceDefinition = (markdown: string): boolean => DEFINITION.test(markdown);

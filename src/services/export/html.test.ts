@@ -68,7 +68,7 @@ describe('markdownToHtml', () => {
     );
     expect(html).toContain('<h2 id="get-started">Get <em>started</em></h2>');
     expect(html).toContain('<h2 id="get-started-1">Get started</h2>');
-    expect(html).toContain('<h2 id="ærø-co">');
+    expect(html).toContain('<h2 id="ærø--co">');
     expect(html).toContain('href="#get-started"');
   });
 

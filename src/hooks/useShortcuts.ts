@@ -13,6 +13,7 @@ import { isMac } from '@/services/platform';
 import { useStore } from '@/store';
 import type { ViewMode } from '@/store/settings';
 import { useUiStore } from '@/store/ui';
+import { typesText } from './useReadKeys';
 
 /** Ctrl+1 … Ctrl+4 (Command on a Mac) switch the view. */
 const VIEW_KEYS: ReadonlyMap<string, ViewMode> = new Map([
@@ -49,7 +50,8 @@ export function useShortcuts(): void {
       if (e.isComposing || modalOpen()) return;
       const mac = isMac();
       // Command on a Mac (Ctrl is for text editing there), Ctrl elsewhere.
-      const mod = mac ? e.metaKey : e.ctrlKey;
+      // Not with Alt: AltGr arrives as Ctrl+Alt on Windows, and types a character (ś, €).
+      const mod = (mac ? e.metaKey : e.ctrlKey) && !e.altKey;
       // Option+N, Option+E… type accented letters on a Mac: a dead key
       // starts a character, never an app shortcut.
       if (e.altKey && e.key === 'Dead') return;
@@ -59,30 +61,44 @@ export function useShortcuts(): void {
       // With Alt, e.key is layout-dependent (macOS Option+W types "∑"), so
       // the Alt shortcuts match the physical key instead.
       const altKey = e.code.startsWith('Key') ? e.code.slice(3).toLowerCase() : key;
-      const alt = e.altKey && !mod;
+      const alt = e.altKey && !e.ctrlKey && !e.metaKey;
       const plainMod = mod && !e.shiftKey;
       const shiftMod = mod && e.shiftKey;
       const view = VIEW_KEYS.get(key);
+      // On a Mac Option+arrow moves the cursor by a word wherever text is typed.
+      const moves = mac && typesText(e.target);
+      // A held key repeats: once is enough for what opens, closes or writes something.
+      const held =
+        e.repeat && ((mod && (key === 's' || key === 'o')) || (alt && /^[nw]$/.test(altKey)));
+      if (held) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       let handled = true;
-      if (mod && key === 's') void saveDocument(e.shiftKey);
-      else if (plainMod && key === 'o') void openDocument();
+      // The start screen hides the document: its keys must not change it unseen. Ctrl+S is
+      // still taken, or the browser would offer to save the page.
+      if (mod && key === 's') {
+        if (editor) void saveDocument(e.shiftKey);
+      } else if (plainMod && key === 'o') void openDocument();
       else if (alt && altKey === 'n') void newDocument();
       // Alt, not Ctrl: browsers keep Ctrl+W / Ctrl+Tab / Ctrl+PageDown for themselves.
       else if (alt && altKey === 'w' && editor) void closeTab();
-      else if (alt && key === 'pagedown') cycleTab(1);
-      else if (alt && key === 'pageup') cycleTab(-1);
+      else if (alt && key === 'pagedown' && editor) cycleTab(1);
+      else if (alt && key === 'pageup' && editor) cycleTab(-1);
       // The browser's own history keys: this app's notes have their own history.
-      else if (alt && !e.shiftKey && key === 'arrowleft' && editor) void goBack();
-      else if (alt && !e.shiftKey && key === 'arrowright' && editor) void goForward();
+      else if (alt && !e.shiftKey && key === 'arrowleft' && editor && !moves) void goBack();
+      else if (alt && !e.shiftKey && key === 'arrowright' && editor && !moves) void goForward();
       else if ((mod && key === 'k') || (shiftMod && key === 'p'))
         useUiStore.getState().setPaletteOpen(true);
       else if (mod && key === ',') useUiStore.getState().setSettingsOpen(true);
       // The browser's own print would run before off-screen embeds have loaded.
       else if (plainMod && key === 'p' && editor) void printDocument();
-      else if (plainMod && key === 'f') useUiStore.getState().setFind(true, false);
-      else if (plainMod && key === 'h') useUiStore.getState().setFind(true, true);
-      else if (shiftMod && key === 'o') s.updateSettings({ showOutline: !s.settings.showOutline });
-      else if (plainMod && view) s.setViewMode(view);
+      else if (plainMod && key === 'f' && editor) useUiStore.getState().setFind(true, false);
+      else if (plainMod && key === 'h' && editor) useUiStore.getState().setFind(true, true);
+      else if (shiftMod && key === 'o' && editor)
+        s.updateSettings({ showOutline: !s.settings.showOutline });
+      else if (plainMod && view && editor) s.setViewMode(view);
       else handled = false;
       if (handled) {
         e.preventDefault();

@@ -40,6 +40,6 @@ describe('folderTree', () => {
     };
     time(2000);
     const small = Math.max(time(20_000), 1);
-    expect(time(40_000)).toBeLessThan(small * 6);
+    expect(time(80_000)).toBeLessThan(small * 10);
   });
 });

@@ -29,7 +29,14 @@ async function linksOf(root: FileSystemDirectoryHandle, path: string): Promise<N
   cache.set(root, known);
   const hit = known.get(path);
   if (hit && hit.lastModified === file.lastModified && hit.size === file.size) return hit.links;
-  const links = extractNoteLinks(await file.text());
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    // Changed or removed since getFile: one unreadable note must not end the whole search.
+    return null;
+  }
+  const links = extractNoteLinks(text);
   known.set(path, { lastModified: file.lastModified, size: file.size, links });
   return links;
 }

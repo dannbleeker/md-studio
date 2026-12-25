@@ -39,6 +39,11 @@ export const clickSelection = new Plugin({
           (view as unknown as WithObserver).domObserver?.onSelectionChange?.();
         return false;
       },
+      // From the menu: no key came first.
+      paste: (view: EditorView) => {
+        (view as unknown as WithObserver).domObserver?.onSelectionChange?.();
+        return false;
+      },
     },
   },
 });

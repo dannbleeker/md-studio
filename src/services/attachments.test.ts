@@ -1026,6 +1026,8 @@ describe('readAttachmentBytes', () => {
     expect(Array.from(pdf?.bytes ?? [])).toEqual([1, 2, 3]);
     expect(pdf?.type).toBe('application/pdf');
     expect((await readAttachmentBytes(ctx, 'b.weird'))?.type).toBe('application/octet-stream');
+    // Too large for the caller: not read at all.
+    expect(await readAttachmentBytes(ctx, 'a.pdf', 0)).toBeNull();
     expect(urls.create).not.toHaveBeenCalled();
   });
 
@@ -1689,6 +1691,14 @@ describe('the miss count behind the banner', () => {
         expect(await attachmentStatus(ctx)).toMatchObject({ misses: 0 })
       );
       expect(listener).toHaveBeenCalled();
+    });
+
+    it('copes with a missing name that cannot be percent-encoded', async () => {
+      const { ctx } = await missed('![[\ud800.png]]', '\ud800.png');
+      useStore.getState().setMarkdown('nothing here', 'text');
+      await vi.waitFor(async () =>
+        expect(await attachmentStatus(ctx)).toMatchObject({ misses: 0 })
+      );
     });
 
     it('drops a miss when its embed is deleted', async () => {

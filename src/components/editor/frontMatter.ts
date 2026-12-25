@@ -91,7 +91,14 @@ function rebase(nodes: MdNode[], bodyStart: number, lineShift: number): void {
  * Where the two disagree, the tree is rebuilt: the front matter as the
  * rules read it, and the rest re-parsed as ordinary Markdown (after a line
  * break, so its first `---` can't open front matter again).
+ *
+ * A first line `---` that nothing closes is rebuilt as well. micromark looks
+ * for the closing fence to the end of the document without watching for
+ * containers, and by the time it gives up it has read every list and quote
+ * below as plain paragraphs.
  */
+const OPENING = /^---[ \t]*[\r\n]/;
+
 function pandocFrontMatter(
   tree: MdRoot,
   source: string,
@@ -99,7 +106,7 @@ function pandocFrontMatter(
 ): void {
   const end = frontMatterEnd(source);
   const parsedAsYaml = tree.children[0]?.type === 'yaml';
-  if (end < 0 && !parsedAsYaml) return;
+  if (end < 0 && !parsedAsYaml && !OPENING.test(source)) return;
   const closeStart = source.lastIndexOf('\n', end - 1) + 1;
   const byDots = end >= 0 && source[closeStart] === '.';
   if (end >= 0 && parsedAsYaml && !byDots) return;

@@ -113,7 +113,7 @@ export function readDecorationSet(state: EditorState, folded: Folds): Decoration
             const heading = at === undefined ? null : view.state.doc.resolve(at).parent;
             if (!heading) return;
             void copyText(
-              headingLink(useStore.getState().doc.fileName, heading.textContent),
+              headingLink(useStore.getState().doc.fileName, headingName(heading)),
               t('read.linkCopied')
             );
           });

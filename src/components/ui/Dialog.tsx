@@ -15,6 +15,8 @@ type Props = {
  */
 export function Dialog({ open, title, onClose, children, className }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  /** Where the press began: selecting text and letting go outside is not a click on the backdrop. */
+  const pressedBackdrop = useRef(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -49,9 +51,13 @@ export function Dialog({ open, title, onClose, children, className }: Props) {
         e.preventDefault();
         onClose();
       }}
+      onPointerDown={(e) => {
+        pressedBackdrop.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
         // A click on the backdrop lands on the <dialog> element itself.
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && pressedBackdrop.current) onClose();
+        pressedBackdrop.current = false;
       }}
     >
       {open ? children : null}

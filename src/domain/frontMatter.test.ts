@@ -135,4 +135,28 @@ describe('frontMatterTitle', () => {
     expect(frontMatterTitle('title: x\n')).toBe('');
     expect(frontMatterTitle('---\nsubtitle: x\n---\n')).toBe('');
   });
+
+  it('reads a title with long runs of blanks or quotes in linear time', {
+    tags: ['stress'],
+  }, () => {
+    for (const make of [
+      (n: number) => `---\ntitle: a${' '.repeat(n)}b\n---\n`,
+      (n: number) => `---\ntitle: "${'\\"'.repeat(n)}\n---\n`,
+      (n: number) => `---\ntitle: ${"'".repeat(n)}x\n---\n`,
+    ]) {
+      const time = (n: number) => {
+        const md = make(n);
+        const t0 = performance.now();
+        for (let i = 0; i < 20; i++) frontMatterTitle(md);
+        return performance.now() - t0;
+      };
+      time(20_000);
+      expect(time(200_000)).toBeLessThan(time(100_000) * 3 + 20);
+    }
+  });
+
+  it('exports front matter with very many backtick runs', { tags: ['stress'] }, () => {
+    const md = `---\na: ${'` '.repeat(300_000)}\n---\nText`;
+    expect(frontMatterForExport(md, true)).toContain('Text');
+  });
 });

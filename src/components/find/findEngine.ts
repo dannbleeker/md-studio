@@ -107,6 +107,14 @@ function sharedMarks(doc: PmNode, from: number, to: number): readonly Mark[] {
   return shared ?? [];
 }
 
+/** Characters with a meaning in a regular expression. */
+const SYNTAX = /[\\^$.*+?()[\]{}|/]/g;
+/** `\n`, `\r`, `\t` and `\\` as the characters they stand for, as both panes' searches read them. */
+const unquoted = (text: string): string =>
+  text.replace(/\\([nrt\\])/g, (_, ch) =>
+    ch === 'n' ? '\n' : ch === 'r' ? '\r' : ch === 't' ? '\t' : '\\'
+  );
+
 /** An embed or wikilink atom the query matches inside: its text is not in the document's text. */
 type TokenHit = { node: PmNode; pos: number };
 
@@ -125,6 +133,22 @@ type TokenHit = { node: PmNode; pos: number };
  * mark the whole match had.
  */
 class VisualQuery extends PmQuery {
+  /** The replacement for a plain-text search, taken literally; null for a regular expression. */
+  private readonly literalReplace: string | null;
+
+  constructor(options: FindOptions) {
+    // Without case the library lower-cases the text and searches that, but `İ` gets longer
+    // that way and every match after one lands too far along. A regular expression matches
+    // the text itself.
+    const byRegExp = !options.regexp && !options.caseSensitive;
+    super(
+      byRegExp
+        ? { ...options, search: unquoted(options.search).replace(SYNTAX, '\\$&'), regexp: true }
+        : options
+    );
+    this.literalReplace = options.regexp ? null : unquoted(options.replace);
+  }
+
   private readonly tokenHits = new WeakMap<SearchResult, TokenHit>();
   private tokenCache: { doc: PmNode; hits: SearchResult[] } | null = null;
 
@@ -183,7 +207,7 @@ class VisualQuery extends PmQuery {
     }
     const tr = temp.tr;
     for (const match of matches.reverse()) {
-      const ranges = super.getReplacements(temp, match);
+      const ranges = this.replacementsFor(temp, match);
       for (let i = ranges.length - 1; i >= 0; i--) {
         const r = ranges[i];
         if (r) tr.replace(r.from, r.to, r.insert);
@@ -191,6 +215,23 @@ class VisualQuery extends PmQuery {
     }
     const next = tr.doc.textContent;
     return next !== raw && parseWikiRef(next)?.raw === next ? next : null;
+  }
+
+  /**
+   * The library reads `$1`, `$&` and `$$` in the replacement whatever the kind of search, so
+   * replacing `price` with `US$100` wrote `US00`. Only a regular expression has groups; the
+   * text pane reads them the same way.
+   */
+  private replacementsFor(
+    state: EditorState,
+    result: SearchResult
+  ): ReturnType<PmQuery['getReplacements']> {
+    if (this.literalReplace === null) return super.getReplacements(state, result);
+    const { from, to } = result;
+    const marks = state.doc.resolve(from).marksAcross(state.doc.resolve(to));
+    const text = this.literalReplace;
+    const insert = text ? Fragment.from(state.schema.text(text, marks ?? [])) : Fragment.empty;
+    return [{ from, to, insert: new Slice(insert, 0, 0) }];
   }
 
   override getReplacements(
@@ -204,7 +245,7 @@ class VisualQuery extends PmQuery {
       const node = token.node.type.create({ raw: next }, null, token.node.marks);
       return [{ from: result.from, to: result.to, insert: new Slice(Fragment.from(node), 0, 0) }];
     }
-    const replacements = super.getReplacements(state, result);
+    const replacements = this.replacementsFor(state, result);
     const marks = sharedMarks(state.doc, result.from, result.to);
     if (marks.length === 0) return replacements;
     const withMarks = (node: PmNode) =>

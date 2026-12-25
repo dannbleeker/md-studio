@@ -17,10 +17,11 @@ const MAX_DESTINATION = 500;
 function destination(text: string, open: number): { dest: string; end: number } | null {
   let at = open + 1;
   if (text[at] === '<') {
-    const close = text.indexOf('>', at);
-    if (close < 0 || close - at > MAX_DESTINATION || text.slice(at, close).includes('\n'))
-      return null;
-    return { dest: text.slice(at + 1, close), end: close + 1 };
+    // Only the slice is searched: with no `>` after it, every `](<` would scan to the end.
+    const inner = text.slice(at + 1, at + 1 + MAX_DESTINATION);
+    const close = inner.indexOf('>');
+    if (close < 0 || inner.slice(0, close).includes('\n')) return null;
+    return { dest: inner.slice(0, close), end: at + 1 + close + 1 };
   }
   const start = at;
   let depth = 0;

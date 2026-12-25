@@ -151,4 +151,20 @@ describe('find in the visual pane', () => {
     expect(engine.apply(options('')).total).toBe(0);
     expect(engine.apply(options('(', { regexp: true })).valid).toBe(false);
   });
+
+  it('takes $ in the replacement literally, except for a regular expression', async () => {
+    const engine = await open('a price b\n');
+    engine.apply(options('price', { replace: 'US$100 $& $$' }));
+    engine.replaceAll();
+    expect(editors.visual?.state.doc.textContent).toBe('a US$100 $& $$ b');
+    engine.apply(options('b$', { replace: '$1', caseSensitive: true }));
+    expect(engine.info().total).toBe(0);
+  });
+
+  it('finds text after a letter that gets longer in lower case', async () => {
+    const engine = await open('İİİ abc (def)\n');
+    engine.apply(options('ABC (', { replace: 'X (' }));
+    engine.replaceAll();
+    expect(markdown()).toBe('İİİ X (def)\n');
+  });
 });

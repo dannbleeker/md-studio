@@ -6,6 +6,7 @@ import {
   wikilinkLabel,
 } from '@/domain/embeds';
 import { isWebImage } from '@/domain/imagePaths';
+import { withoutNoteExtension } from '@/domain/noteFiles';
 import { textHash } from '@/domain/textHash';
 import {
   descend,
@@ -14,6 +15,7 @@ import {
   startChain,
   type TranscludeChain,
 } from '@/domain/transclusion';
+import { baseName } from '@/domain/vaultIndex';
 import { t } from '@/i18n';
 import {
   type DocContext,
@@ -479,7 +481,7 @@ export function mountEmbed(
       markdown: selected.markdown,
       cacheKey,
       notePath: read.path,
-      title: [read.path.replace(/^.*\//, '').replace(/\.md$/i, '') || name, ref.fragment]
+      title: [withoutNoteExtension(baseName(read.path)) || name, ref.fragment]
         .filter((s) => s)
         .join(' > '),
       ...(hint ? { hint } : {}),

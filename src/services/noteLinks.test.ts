@@ -18,8 +18,9 @@ vi.mock('./attachments', () => ({
 }));
 vi.mock('./noteHistory', () => ({ navigateToNote: vi.fn() }));
 
-import { readNoteText } from './attachments';
-import { followFileLink, previewNote } from './noteLinks';
+import { readNoteText, resolveNoteHandle } from './attachments';
+import { navigateToNote } from './noteHistory';
+import { followFileLink, followNoteLink, previewNote } from './noteLinks';
 
 const ok = (path: string) => ({
   state: 'ok',
@@ -149,5 +150,43 @@ describe('previewNote', () => {
     expect(await previewNote({ path: 'Gone', markdown: false })).toBeNull();
     expect(await previewNote({ path: 'Gone', markdown: false })).toBeNull();
     expect(readNoteText).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('followNoteLink', () => {
+  const slugs = vi.fn();
+  const follow = () => followNoteLink({ path: 'B', fragment: 'Part', markdown: false });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    slugs.mockReset();
+    document.body.innerHTML =
+      '<div data-testid="visual-editor"><div class="ProseMirror"><h2>Part</h2></div></div>';
+    Object.assign(document.querySelector('h2') as HTMLElement, { scrollIntoView: slugs });
+    vi.mocked(resolveNoteHandle).mockResolvedValue({
+      state: 'ok',
+      handle: {} as FileSystemFileHandle,
+    } as Awaited<ReturnType<typeof resolveNoteHandle>>);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('goes to the heading once the note is open', async () => {
+    vi.mocked(navigateToNote).mockResolvedValue(true);
+    await follow();
+    vi.advanceTimersByTime(400);
+    expect(slugs).toHaveBeenCalled();
+  });
+
+  it('leaves the page alone when the note did not open or another is shown by then', async () => {
+    vi.mocked(navigateToNote).mockResolvedValue(false);
+    await follow();
+    vi.advanceTimersByTime(400);
+    vi.mocked(navigateToNote).mockResolvedValue(true);
+    await follow();
+    useStore.getState().loadDocument(createDocument('# Part', 'c.md'), null);
+    vi.advanceTimersByTime(400);
+    expect(slugs).not.toHaveBeenCalled();
   });
 });

@@ -51,6 +51,8 @@ const granted = async (dir: Dir): Promise<boolean> =>
   (await permissionOf(dir, 'read')) === 'granted';
 
 async function load(dir: Dir, force = false): Promise<void> {
+  // Closed or replaced while the caller waited: announcing a scan now would leave it showing.
+  if (root !== dir) return;
   useFolder.setState({ name: dir.name, status: 'scanning' });
   const { paths, truncated } = await scanFolder(dir, force);
   // A folder closed or replaced while scanning keeps its own answer.
@@ -84,7 +86,8 @@ export async function openFolder(): Promise<boolean> {
 export async function restoreFolder(): Promise<void> {
   if (!folderSupported() || root) return;
   const stored = await getHandleAt<Dir>(FOLDER_KEY);
-  if (stored?.kind !== 'directory') return;
+  // A folder picked while the stored one was read wins.
+  if (stored?.kind !== 'directory' || root) return;
   root = stored;
   useFolder.setState({ name: stored.name, status: 'needs-permission' });
   if (await granted(stored)) await load(stored);

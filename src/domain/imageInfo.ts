@@ -30,6 +30,11 @@ export function imageInfo(bytes: Uint8Array): ImageInfo | null {
     while (i + 9 < bytes.length) {
       if (at(i) !== 0xff) return null;
       const marker = at(i + 1);
+      // Any number of fill bytes may stand before a marker.
+      if (marker === 0xff) {
+        i += 1;
+        continue;
+      }
       if (marker === 0xd9 || marker === 0xda) return null;
       const isFrame = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
       if (isFrame) {

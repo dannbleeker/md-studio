@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { findHeadings } from '@/domain/headings';
 import { t } from '@/i18n';
 import { useStore } from '@/store';
-import { editors, visualHeadings } from '../editor/editorRegistry';
+import { editors, onEditorsChanged, visualHeadings } from '../editor/editorRegistry';
 import { jumpToHeading } from '../editor/jumpToHeading';
 import { closeDrawers } from '../ui/drawers';
 
@@ -49,11 +49,19 @@ function activeVisualHeading(count: number): number {
 export function OutlinePanel() {
   const markdown = useStore((s) => s.doc.markdown);
   const headings = useMemo(() => findHeadings(markdown), [markdown]);
-  const minLevel = useMemo(() => Math.min(...headings.map((h) => h.level), 6), [headings]);
+  const minLevel = useMemo(
+    () => headings.reduce((min, h) => Math.min(min, h.level), 6),
+    [headings]
+  );
   const [active, setActive] = useState(-1);
   // In visual-only view the text pane is hidden and never scrolls; follow the visual pane.
   const visualOnly = useStore((s) => s.viewMode === 'visual' || s.viewMode === 'read');
 
+  // The panes register their editors when they are ready, which may be after this panel mounts.
+  const [editorSet, setEditorSet] = useState(0);
+  useEffect(() => onEditorsChanged(() => setEditorSet((n) => n + 1)), []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `editorSet` is the trigger.
   useEffect(() => {
     const scroller = visualOnly ? visualScroller() : editors.text?.scrollDOM;
     const lines = headings.map((h) => h.line);
@@ -70,7 +78,7 @@ export function OutlinePanel() {
       cancelAnimationFrame(frame);
       scroller?.removeEventListener('scroll', onScroll);
     };
-  }, [headings, visualOnly]);
+  }, [headings, visualOnly, editorSet]);
 
   const jump = (index: number) => {
     jumpToHeading(headings, index);

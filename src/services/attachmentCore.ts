@@ -699,7 +699,13 @@ const searchable = (markdown: string): string =>
  * that clears on the next scan, dropping a live one hides a real problem.
  */
 function mentions(text: string, target: string): boolean {
-  return text.includes(target.toLowerCase()) || text.includes(encodeURI(target).toLowerCase());
+  if (text.includes(target.toLowerCase())) return true;
+  try {
+    return text.includes(encodeURI(target).toLowerCase());
+  } catch {
+    // Half of a surrogate pair has no encoded form.
+    return false;
+  }
 }
 
 function pruneMisses(): void {

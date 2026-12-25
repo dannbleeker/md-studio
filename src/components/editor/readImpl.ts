@@ -20,7 +20,11 @@ export const impl: {
   },
 };
 
-// Diagrams on screen follow a theme change made while reading.
-onPageThemeChange(() => {
+// Diagrams on screen follow a change of theme, or of the web images setting, made while reading.
+const redraw = () => {
   if (useStore.getState().viewMode === 'read') editors.visual?.setProps({});
+};
+onPageThemeChange(redraw);
+useStore.subscribe((state, prev) => {
+  if (state.settings.webImages !== prev.settings.webImages) redraw();
 });

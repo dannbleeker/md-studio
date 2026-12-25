@@ -118,18 +118,26 @@ describe('embed parse', () => {
   });
 
   it('does not convert escaped tokens, empty tokens or a token in a link label', () => {
-    expect(raws(parse('\\![[a.png]] and \\[[b]]'))).toEqual([]);
+    expect(raws(parse('\\[[a.png]] and \\[[b]]'))).toEqual([]);
+    // Only the bang is escaped here: a plain link after it.
+    expect(raws(parse('\\![[a.png]] and \\[[b]]'))).toEqual(['[[a.png]]']);
     expect(raws(parse('empty ![[]] token'))).toEqual([]);
     expect(raws(parse('[see ![[a.png]]](https://example.com)'))).toEqual([]);
   });
 
-  it('leaves a text node with both an escaped and a real token untouched', () => {
-    const md = '\\[[escaped]] and [[real]]\n';
-    const doc = parse(md);
-    expect(raws(doc)).toEqual([]);
-    // Unedited, the source is kept by the block-preserving merge; the
-    // text is the only thing that could have been lost, and it is not.
-    expect(texts(doc).join('')).toBe('[[escaped]] and [[real]]');
+  it('tells an escaped token from a real one in the same text', () => {
+    for (const [md, found] of [
+      ['\\[[escaped]] and [[real]]\n', ['[[real]]']],
+      ['[[a]] \\[\\[b]] ![[c.png]] \\![[d.png]]\n', ['[[a]]', '![[c.png]]', '[[d.png]]']],
+      ['\\[[a]] [[a]] \\[[a]] [[b]]\n', ['[[a]]', '[[b]]']],
+      ['x \\* \\\\ [[a]] \\[[a]]\n', ['[[a]]']],
+    ] as const) {
+      const doc = parse(md);
+      expect(raws(doc)).toEqual(found);
+      // Written and read again, the escaped one is still text.
+      expect(parse(serialize(doc)).toString()).toBe(doc.toString());
+      expect(raws(parse(serialize(doc)))).toEqual(found);
+    }
   });
 
   it('converts a token inside emphasis, strong and strikethrough', () => {
@@ -488,6 +496,23 @@ describe('embeds never leave the source when a block becomes code', () => {
     expect(embedProblems(view.state.doc)).toEqual([]);
   });
 
+  it('keeps line breaks, images, HTML and footnotes too', () => {
+    const cases = [
+      ['one\ntwo\n', 'one\ntwo'],
+      ['one\\\ntwo\n', 'one\ntwo'],
+      ['x ![i](a.png "t") y\n', 'x ![i](a.png "t") y'],
+      ['![i](<a b.png>)\n', '![i](<a b.png>)'],
+      ['a <b>x</b> c\n', 'a <b>x</b> c'],
+      ['a[^1] b\n\n[^1]: n\n', 'a[^1] b'],
+    ];
+    for (const [source = '', code = ''] of cases) {
+      const view = load(source);
+      selectContent(view, 0);
+      run(createCodeBlockCommand.key);
+      expect(mdOf(view)).toContain(`\`\`\`\n${code}\n\`\`\``);
+    }
+  });
+
   it('restores the embeds with one undo', () => {
     const view = load(para);
     selectContent(view, 0);
@@ -693,8 +718,8 @@ describe('a literal backslash or an entity before or inside a token', () => {
 
   it('does not take an escaped token for the real one with the same name', () => {
     const md = '\\[[a]] and [[a]]\n';
-    expect(raws(parse(md))).toEqual([]);
-    expect(texts(parse(md)).join('')).toBe('[[a]] and [[a]]');
+    expect(raws(parse(md))).toEqual(['[[a]]']);
+    expect(texts(parse(md)).join('')).toBe('[[a]] and ');
   });
 });
 
@@ -954,6 +979,18 @@ describe('code conversions of a chip can be undone by the opposite action', () =
     run(toggleInlineCodeCommand.key);
     expect(mdOf(view)).toBe(para);
     expect(raws(view.state.doc)).toEqual(['![[plan.png]]', '[[Note]]']);
+  });
+
+  it('keeps the text behind the last of several tokens once', () => {
+    for (const code of ['[[A]] [[B]] end', 'x [[A]] and ![[b.png]] c\n# end', '[[A]][[B]]']) {
+      const view = load(`\`\`\`\n${code}\n\`\`\`\n\nnext\n`);
+      const { paragraph } = view.state.schema.nodes;
+      view.dispatch(view.state.tr.setNodeMarkup(0, paragraph));
+      const plain = (doc: Node) =>
+        doc.child(0).textBetween(0, doc.child(0).content.size, '', (n) => String(n.attrs.raw));
+      expect(raws(view.state.doc)).toHaveLength(2);
+      expect(plain(view.state.doc).replace(/\s+/g, ' ')).toBe(code.replace(/\s+/g, ' '));
+    }
   });
 
   it('does not turn text that was never code into a chip', () => {

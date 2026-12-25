@@ -41,6 +41,15 @@ describe('notePreview', () => {
     };
     time(1000);
     const small = Math.max(time(200_000), 1);
-    expect(time(400_000)).toBeLessThan(small * 6);
+    expect(time(800_000)).toBeLessThan(small * 10);
   });
+
+  it('skips a whole code block, with shorter or other fences inside it', () => {
+    expect(notePreview('````md\n```\ncode\n````\n\nText.\n').text).toBe('Text.');
+    expect(notePreview('~~~\n```\ncode\n~~~\n\nText.\n').text).toBe('Text.');
+  });
+});
+
+it('shows the text after a list item that opens with a code block', () => {
+  expect(notePreview('- ```\n  x\n  ```\n\ntext\n').text).toBe('text');
 });

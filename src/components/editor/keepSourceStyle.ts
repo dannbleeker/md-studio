@@ -1,6 +1,7 @@
 import { parserCtx, serializerCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { dropBackslashes, safeBracketUnescapes } from '@/domain/bracketEscapes';
+import { dropEmptyLineMarkers, ownMarkers } from '@/domain/emptyLines';
 import { preserveUnchangedBlocks, splitBlocks } from '@/domain/preserveBlocks';
 import {
   hasReferenceDefinition,
@@ -16,14 +17,23 @@ import { parseWithMath } from './mathNode';
  */
 const normCache = new Map<string, string>();
 const MAX_CACHE = 4000;
+const NESTED_BREAK = /^(?:[ \t]*>.*|[ \t]+)<br/im;
+/** One right under a quote or a list item belongs to that too, without its marker. */
+const LAZY_BREAK = /^[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]).*\n<br/im;
 
 /**
  * Applies `preserveUnchangedBlocks` with Milkdown's parser/serializer, so a
  * visual edit rewrites only the blocks it touched. Falls back to the plain
  * serializer output if the merged text wouldn't mean the same document
- * (for example a block that depends on a link reference elsewhere).
+ * (for example a block that depends on a link reference elsewhere). The
+ * markers the serializer writes for empty paragraphs are dropped here, except
+ * where the user's own source has a `<br>` paragraph.
  */
-export function keepSourceStyle(ctx: Ctx, oldMd: string, newMd: string): string {
+export function keepSourceStyle(ctx: Ctx, oldMd: string, serialized: string): string {
+  // Markers in a quote or a list item cannot be told from a `<br>` the user wrote there, so then
+  // all of them stay.
+  const quotes = NESTED_BREAK.test(oldMd) || LAZY_BREAK.test(oldMd) ? 0 : undefined;
+  let newMd = dropEmptyLineMarkers(serialized, undefined, quotes);
   try {
     const parse = parseWithMath(ctx.get(parserCtx));
     const serialize = ctx.get(serializerCtx);
@@ -50,6 +60,10 @@ export function keepSourceStyle(ctx: Ctx, oldMd: string, newMd: string): string 
       }
       return hit;
     };
+    if (newMd !== serialized) {
+      const own = ownMarkers(oldMd, serialized, (a, b) => norm(a) === norm(b));
+      if (own.size > 0) newMd = dropEmptyLineMarkers(serialized, own, quotes);
+    }
     // Remark escapes every `[` in text, so an edited `[TODO] call` would come
     // back as `\[TODO] call`. Each block the serializer wrote (never one the
     // user's own text was kept for) loses the escapes `safeBracketUnescapes`

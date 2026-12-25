@@ -8,7 +8,7 @@
  * nothing here touches the DOM, services or translations.
  */
 
-import { codeRanges, inCode } from './codeRegions';
+import { codeRanges, escapedAt, inCode } from './codeRegions';
 import { findMarkdownImages, isLocalTarget, type MarkdownImageRef } from './embedLinks';
 import { type EmbedKind, findWikiRefs, splitLinkTarget, type WikiRef } from './embeds';
 import { inlineFootnotes } from './footnotes';
@@ -411,6 +411,8 @@ function inlineReferenceLinks(text: string): string {
       if (label.startsWith('^') || body[at - 1] === '[' || next === ']' || inCode(bodyCode, at))
         return whole;
       if (ref === undefined && next === '(') return whole;
+      // `\[x]` is a literal bracket, not a link; after `\!` the bracket still starts one.
+      if (escapedAt(body, at) && bang === '') return whole;
       const target = definitions.get(refLabel(ref ? ref : label));
       return target === undefined ? whole : `${bang}[${label}](${target})`;
     }

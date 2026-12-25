@@ -4,7 +4,7 @@
  */
 import { createDocument, isDirty, normalizeFileName } from '@/domain/document';
 import { neighbourTab, tabForFile } from '@/domain/tabs';
-import { encodeText } from '@/domain/textFormat';
+import { encodeText, type TextFormat } from '@/domain/textFormat';
 import { t } from '@/i18n';
 import { syncedTabs, useStore } from '@/store';
 import { flushEditors } from '@/store/flush';
@@ -88,9 +88,12 @@ export function cycleTab(step: number): void {
 
 export async function closeTab(id = useStore.getState().activeTabId): Promise<void> {
   if (!(await confirmClose(id))) return;
+  const shown = useStore.getState().activeTabId;
   useStore.getState().closeTab(id);
   await restoreDocumentHandle();
   void forgetUnusedHandles();
+  // The neighbour now showing may have changed on disk, as after any tab switch.
+  if (useStore.getState().activeTabId !== shown) await checkDiskChanges();
 }
 
 /**
@@ -168,6 +171,8 @@ export async function openRecent(entry: RecentEntry): Promise<void> {
     if (await ensurePermission(handle, 'readwrite')) {
       try {
         const file = await readHandle(handle);
+        // A second click while this one was reading has opened it already.
+        if (showOpenTab({ ...entry, handleId: entry.handleId ?? null })) return;
         useStore
           .getState()
           .loadDocument(
@@ -208,17 +213,49 @@ export async function openRecent(entry: RecentEntry): Promise<void> {
  */
 let savesInFlight = 0;
 
+/** The save under way per tab, and the tabs with one more waiting behind it. */
+const saving = new Map<string, Promise<boolean>>();
+const waiting = new Set<string>();
+
+/**
+ * Saves the active document. One save per tab at a time: two overlapping
+ * ones could write in the wrong order, and the second would compare the file
+ * with text from before the first and report it as changed by someone else.
+ * A save asked for meanwhile runs once afterwards, if there is still
+ * something to write and the first was not called off.
+ */
 export async function saveDocument(saveAs = false): Promise<void> {
+  const tabId = useStore.getState().activeTabId;
+  const running = saving.get(tabId);
+  if (running) {
+    if (waiting.has(tabId)) return;
+    waiting.add(tabId);
+    const saved = await running.finally(() => waiting.delete(tabId));
+    if (!saved || useStore.getState().activeTabId !== tabId) return;
+    flushEditors();
+    if (!saveAs && !isDirty(useStore.getState().doc)) return;
+    return saveDocument(saveAs);
+  }
   savesInFlight++;
+  const run = save(saveAs);
+  saving.set(tabId, run);
   try {
-    await save(saveAs);
+    await run;
   } finally {
+    saving.delete(tabId);
     savesInFlight--;
   }
 }
 
-async function save(saveAs: boolean): Promise<void> {
-  if (pendingRestore) await pendingRestore.catch(() => {});
+/** False when nothing was saved: the user said no, or the write failed (a toast says so). */
+async function save(saveAs: boolean): Promise<boolean> {
+  // The handle may still be on its way from IndexedDB, or never have been asked for: another
+  // window's Save As changes which file this tab belongs to.
+  const { activeTabId: asked } = useStore.getState();
+  await pendingRestore?.catch(() => {});
+  await restoreDocumentHandle().catch(() => {});
+  // Another tab was shown meanwhile: its document is not the one to save.
+  if (useStore.getState().activeTabId !== asked) return false;
   // Land the visual pane's pending edits, then pin what this save writes
   // and which tab it belongs to.
   flushEditors();
@@ -238,16 +275,16 @@ async function save(saveAs: boolean): Promise<void> {
     // A file that can't be read any more (deleted or moved) is simply
     // written again, which recreates it.
     const onDisk = target ? await diskText(target) : null;
-    if (onDisk !== null && onDisk !== doc.savedMarkdown) {
+    if (onDisk !== null && onDisk.markdown !== doc.savedMarkdown) {
       const overwrite = await requestConfirm({
         title: t('confirm.overwrite.title'),
         body: t('confirm.overwrite.body', { name: doc.fileName }),
         confirmLabel: t('confirm.overwrite.ok'),
       });
-      if (!overwrite) return;
+      if (!overwrite) return false;
     }
     const result = await saveFile(encoded.bytes, normalizeFileName(doc.fileName), target);
-    if (!result) return;
+    if (!result) return false;
     const newHandle = result.handle && result.handle !== fileHandle ? result.handle : null;
     const handleId = newHandle ? await putHandle(newHandle) : startHandleId;
     markSaved(result.name, result.handle, handleId, written);
@@ -266,8 +303,10 @@ async function save(saveAs: boolean): Promise<void> {
         ? t('toast.savedAsUtf8', { name: result.name })
         : t(result.kind === 'written' ? 'toast.saved' : 'toast.downloaded', { name: result.name })
     );
+    return true;
   } catch {
     showToast(t('toast.saveFailed'));
+    return false;
   }
 }
 
@@ -333,12 +372,14 @@ export async function openUserGuide(): Promise<void> {
   openSnapshot(markdown, t('guide.fileName'));
 }
 
-/** The file's current text, or null when it can't be read (moved, deleted, no permission). */
-async function diskText(handle: FileSystemFileHandle): Promise<string | null> {
+/** The file's current text and format, or null when it can't be read (moved, deleted, no permission). */
+async function diskText(
+  handle: FileSystemFileHandle
+): Promise<{ markdown: string; format: TextFormat } | null> {
   try {
     // As the editors see it, so a file differing only in line endings
     // (it is CRLF, saved by us) doesn't count as changed.
-    return (await readFile(await handle.getFile())).markdown;
+    return await readFile(await handle.getFile());
   } catch {
     return null;
   }
@@ -358,22 +399,23 @@ export async function checkDiskChanges(): Promise<void> {
   const { fileHandle, doc, activeTabId } = useStore.getState();
   if (!fileHandle || savesInFlight > 0) return;
   if ((await permissionOf(fileHandle, 'read')) !== 'granted') return;
-  const text = await diskText(fileHandle);
+  const onDisk = await diskText(fileHandle);
   const now = useStore.getState();
   // Ignore results that arrive after a switch, an edit or a save.
   if (
-    text === null ||
+    onDisk === null ||
     savesInFlight > 0 ||
     now.activeTabId !== activeTabId ||
     now.doc.savedMarkdown !== doc.savedMarkdown
   )
     return;
+  const text = onDisk.markdown;
   if (text === doc.savedMarkdown) return;
   // A visual edit still in its debounce is unsaved work too: report it
   // before deciding, or the reload would replace it.
   flushEditors();
   if (!isDirty(useStore.getState().doc)) {
-    now.reloadFromDisk(text);
+    now.reloadFromDisk(text, onDisk.format);
     showToast(t('toast.reloadedFromDisk', { name: doc.fileName }));
   } else if (warnedAbout !== text) {
     warnedAbout = text;

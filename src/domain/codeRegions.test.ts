@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CodeRange, codeRanges, inCode, outsideCode } from './codeRegions';
+import { type CodeRange, codeRanges, escapedAt, inCode, outsideCode } from './codeRegions';
 
 const covered = (text: string): string =>
   codeRanges(text)
@@ -156,5 +156,14 @@ describe('outsideCode', () => {
   it('returns no items as they are', () => {
     const none: { start: number }[] = [];
     expect(outsideCode('`x`', none, -1)).toBe(none);
+  });
+});
+
+describe('escapedAt', () => {
+  it('counts the backslashes before the character', () => {
+    expect(escapedAt('[', 0)).toBe(false);
+    expect(escapedAt('\\[', 1)).toBe(true);
+    expect(escapedAt('\\\\[', 2)).toBe(false);
+    expect(escapedAt('a\\\\\\[', 4)).toBe(true);
   });
 });

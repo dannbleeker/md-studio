@@ -2,6 +2,178 @@
 
 ## Unreleased
 
+### Bug hunt, round 16: text written twice
+
+- A code block or inline code with two or more note links or embeds, turned
+  back into ordinary text, wrote the text after the last one twice.
+- A note link or embed was shown as plain text when an escaped one
+  (`\[[Note]]`) stood in the same text.
+- A line break was still written as `&#xA;` in a table cell, and where italics
+  or bold began inside other formatting that ends before the break.
+
+### Bug hunt, round 15: two leftovers
+
+- A table at the end of a nested list took the text or table below the list for
+  its next rows, in a list without blank lines.
+- A `<br>` written right under a quote or a list item could be dropped by an
+  edit elsewhere in the visual pane.
+
+### Bug hunt, round 14: selections across table cells
+
+- A selection from one table cell into another made with the keyboard is a
+  selection of those cells. Typing or pasting over it cut the table in two.
+- Deleting from the text above into a table left its first row without cells.
+- Text under a table in a list item without blank lines became a row of the
+  table when the document was opened again.
+
+### Bug hunt, round 13: pasting into a table
+
+- Cells pasted into a table in the visual pane (from a spreadsheet, a web page
+  or the table itself) failed, landed in the wrong row or overwrote other
+  cells. They now go where the cursor is, in the header too, and the table
+  grows when they do not fit. The cursor ends up behind them.
+- Paragraphs, lists and code pasted into a table cell stay in that cell, on one
+  line. They cut the table in two or overwrote the next cell before.
+- Tables pasted from web pages, mails and Word stay whole. A header cell in
+  front of a row, or a paragraph, list or line break in a cell, turned the
+  table into loose paragraphs before. Merged cells keep the others in their
+  column.
+- Header cells copied on their own, or with the column under them, are no longer
+  lost when pasted.
+- A heading right under a `<br>` line could lose its line when text near it was
+  edited in the visual pane.
+- Enter over a selected list that stands above a horizontal rule failed.
+
+### Bug hunt, round 12: visual edits that come back to an earlier text
+
+- An edit in the visual pane that led back to the text of the previous visual
+  edit, after a change in the Markdown pane, did not show in the Markdown pane
+  until the document was saved or the pane clicked.
+- What a plugin adds to a change from the Markdown pane or a load no longer
+  counts as an edit by the user.
+- Bold or italic text that ends with a hard line break, as pasted from web
+  pages, wrote `&#xA;` into the Markdown.
+
+### Bug hunt, round 11: tables with short rows
+
+- In a table whose last two rows leave out cells, the visual pane put the text
+  of the last row one column too far to the right, and an edit in the table
+  wrote it there. Missing cells are now always added at the end of the row.
+
+### Bug hunt, round 9: line breaks written as `&#xA;`
+
+- Enter at the end of a line inside a paragraph of the visual pane, bold or
+  italic text that begins or ends at a line break, and a code block joined to
+  a paragraph wrote `&#xA;` into the Markdown. They are ordinary line breaks
+  now.
+
+### Bug hunt, round 8: making a code block out of a paragraph
+
+- A paragraph of several lines turned into a code block in the visual pane had
+  its lines glued together, and its images, footnote references and HTML tags
+  were gone. The code block now holds their Markdown, on the same lines.
+- A paragraph of several lines turned into a level 3 to 6 heading was written
+  with `&#xA;` between the lines; it is now one line.
+
+### Bug hunt, round 7: inline code over an image
+
+- Inline code applied in the visual pane over an image, a footnote reference,
+  an HTML tag or a line break deleted it from the Markdown and left a run of
+  backticks. The code now stops before such a node and goes on after it.
+
+### Bug hunt, round 6: empty paragraphs deeper in lists
+
+- `<br />` markers for empty paragraphs no longer end up in the file from
+  nested list items, from a list item after its code block, or from a quote
+  inside a list item.
+
+### Bug hunt, round 5: list items and code beside a list marker
+
+Found by simulating tens of thousands of random visual edits and comparing the
+file with what the pane shows.
+
+- A paragraph lifted out of its list item in the visual pane never reached the
+  Markdown: the file kept it in the item (`preserveBlocks`).
+- A list item whose first line is empty lost the rest of its content to the
+  outside of the list, because Markdown gives an item that starts with a blank
+  line none of what follows. The content now moves up beside the marker. An
+  empty item nested under text no longer turns that text into a heading.
+- A code block that opens on the line of its list marker (`` - ```js ``) had its
+  closing fence taken for an opening one, so the rest of the document counted as
+  code: a visual edit rewrote the formatting of everything after it, block ids
+  after it were not found in embeds, and link previews stopped there. One
+  `fenceScanner` in `domain/fences.ts` now serves all three.
+- `<br />` markers for empty paragraphs no longer end up in the file from
+  quotes, after such a code block, or at the end of a list item, and a `<br>`
+  the user wrote at the start of a list item is kept.
+- A document that opens with `---` and never closes it showed its lists and
+  quotes as plain text in the visual pane.
+- Reference definitions inside a quote or a list item now count everywhere, so
+  a link that uses one updates at once.
+- Backslashes inside formulas are left alone when bracket escapes are tidied.
+
+- **Bug hunt, round 4.** Replace in the visual pane took `$` in the new text
+  as a group: replacing `price` with `US$100` wrote `US00`. It is literal now
+  unless the search is a regular expression, as in the text pane. A search
+  that ignores case no longer lands off its match after a Turkish `İ`. An edit
+  beside a definition inside a quote or a list item keeps `\[label]` escaped.
+  A callout named like a JavaScript property (`[!constructor]`) no longer
+  turns an embedded note into plain text, and a link's hover card skips a code
+  block with other fences inside it.
+- **Bug hunt, round 3.** Export: footnotes follow the same code rules as the
+  panes (an escaped `\[^1]` stays text, a code span may wrap a line), note 10
+  and later keep their further paragraphs, a link in Word keeps its bold text
+  and its picture, and an escaped bracket in an embedded note stays a bracket.
+  A folder closed while it was opening no longer leaves "Reading the folder"
+  showing. Four scans that crafted documents could make quadratic are linear,
+  and the scaling tests now compare sizes four times apart: at twice the size
+  their limit let a quadratic scan pass.
+- **Privacy: diagrams follow the web images setting.** Mermaid builds a
+  drawing in the page before it becomes a picture, so an image shape, a
+  `url(...)` in a style or an `<img>` in a label contacted its server although
+  web images were off. Such a diagram is now not drawn until the setting allows
+  web images; its source is shown with a note saying why
+  (`domain/diagramSources.ts`, an e2e test records every request).
+- **Bug hunt, round 2.** Section links work in an exported web page: heading
+  ids there now follow the same rule as the links Read view copies
+  (`Ærø & Co` is `#ærø--co`, as on GitHub, and `_` is kept). A tab switch right
+  after Ctrl+S can no longer save the wrong tab, and restoring formulas that
+  could not be drawn in an export takes linear time.
+
+- **Bug hunt, round 1: text and files.**
+  - A `<br>` paragraph in the source is no longer deleted by a visual edit
+    elsewhere (`emptyLines.ts`, `ownMarkers`), and a formula longer than 5,000
+    characters comes back from its placeholder.
+  - Headings are found by the same block scanner as code
+    (`codeRegions.ts`, `headingSpans`), so the outline agrees with the visual
+    pane on lists, lazy lines and HTML; `headingsParity.test.ts` compares the
+    two on random documents.
+  - One save per tab at a time: a second Ctrl+S during a slow save no longer
+    asks about a "newer" file. A file reloaded from disk brings its own line
+    endings and encoding, a tab shown by closing another is checked against the
+    disk, and a recent file clicked twice opens once.
+  - Undo starts fresh for each document shown, in both panes.
+  - The front matter card reads unindented YAML lists, quoted commas and
+    trailing comments.
+- **Bug hunt, round 1: interface.**
+  - Switching the view keeps the place in the document (with linked scroll
+    on), and split view opens lined up with the pane that was on screen.
+  - Shortcuts: AltGr no longer counts as Ctrl, a held key acts once,
+    Option+arrow stays with the cursor on a Mac, and the start screen's hidden
+    document is left alone. Escape during IME composition only cancels it.
+  - The find bar counts again after the text or tab changes, the outline
+    follows editors that load after it, a drag that ends outside a dialog does
+    not close it, a note that fails to open is not added to the history, and
+    a link's heading is not looked for in another document.
+  - Exports: tall images fit a Word page, very deep lists stay on the PDF page,
+    JPEGs with fill bytes are embedded, and vault images over the size limit
+    are skipped.
+- **Bug hunt, round 1: crafted documents.** The front matter title and the
+  empty-paragraph marker were quadratic on long runs of blanks, a front matter
+  block with very many backticks overflowed the stack on export, and lists
+  nested hundreds deep stalled the visual pane: `nesting.ts` now counts list
+  markers and indentation too.
+
 - **Milkdown 7.26.1** (Dependabot #103, which went red), with the
   `@milkdown/transformer` patch re-created for it and the lockfile regenerated
   with pnpm 10.28.0, so there is one copy of `prosemirror-view` and

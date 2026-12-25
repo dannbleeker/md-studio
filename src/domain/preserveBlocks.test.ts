@@ -180,4 +180,29 @@ describe('splitBlocks: headings and rules end the run they close', () => {
       '| a |\n|---|\n| 1 |',
     ]);
   });
+
+  it('splits code before a long run of blank lines in linear time', { tags: ['stress'] }, () => {
+    const time = (n: number) => {
+      const md = `    code\n${'\n'.repeat(n)}    more`;
+      let best = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        splitBlocks(md);
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
+    };
+    time(1000);
+    const small = Math.max(time(10_000), 1);
+    expect(time(40_000)).toBeLessThan(small * 10);
+  });
+});
+
+it('splitBlocks reads on after a list item that opens with a fence', () => {
+  const md = '- ```\n  a\n\n  b\n  ```\n\none\n\ntwo\n';
+  expect(splitBlocks(md).map(({ start, end }) => md.slice(start, end))).toEqual([
+    '- ```\n  a\n\n  b\n  ```',
+    'one',
+    'two',
+  ]);
 });

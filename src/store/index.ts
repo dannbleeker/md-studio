@@ -76,8 +76,11 @@ type State = {
   unlinkTab: (id: string) => void;
   forgetRecent: (entry: RecentEntry) => void;
   clearRecents: () => void;
-  /** Replaces the active document with newer text found on disk (no unsaved changes). */
-  reloadFromDisk: (markdown: string) => void;
+  /**
+   * Replaces the active document with newer text found on disk (no unsaved changes), and takes
+   * over the format it is in now, so the next save writes it back the same way.
+   */
+  reloadFromDisk: (markdown: string, format?: TextFormat) => void;
   /** Re-attaches the open document's file after a reload. */
   restoreFileHandle: (handle: FileSystemFileHandle) => void;
   setScreen: (screen: Screen) => void;
@@ -247,9 +250,14 @@ export const useStore = create<State>()((set, get) => ({
           }
     ),
 
-  reloadFromDisk: (markdown) =>
+  reloadFromDisk: (markdown, format) =>
     set((s) => ({
-      doc: { ...s.doc, markdown, savedMarkdown: markdown, updatedAt: Date.now() },
+      doc: {
+        ...(format ? withFormat(s.doc, format) : s.doc),
+        markdown,
+        savedMarkdown: markdown,
+        updatedAt: Date.now(),
+      },
       source: 'load',
       loadId: s.loadId + 1,
       // Stay where the reader was; the panes clamp if the text got shorter.

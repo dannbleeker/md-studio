@@ -36,4 +36,11 @@ describe('math placeholders', () => {
     expect(splitPlaceholders('a i00 b')).toEqual([{ text: 'a i00 b' }]);
     expect(restorePlaceholders('a iZZZZ')).toBe('a iZZZZ');
   });
+
+  it('brings back a formula of any length', () => {
+    for (const n of [4999, 6000, 19_000]) {
+      const md = `See $$${'x+'.repeat(n / 2)}x$$ there.`;
+      expect(restorePlaceholders(withMathPlaceholders(md))).toBe(md);
+    }
+  });
 });

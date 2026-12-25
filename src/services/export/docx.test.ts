@@ -152,4 +152,23 @@ describe('markdownToDocx', () => {
     expect(xml).toContain('CODEX');
     expect(xml).toContain('two');
   });
+
+  it('keeps bold text and pictures inside a link', async () => {
+    const xml = await documentXml('[a **b** c](https://x.dk)');
+    const link = /<w:hyperlink[\s\S]*?<\/w:hyperlink>/.exec(xml)?.[0] ?? '';
+    expect(link).toContain('<w:b/>');
+    expect(link.match(/w:val="Hyperlink"/g)).toHaveLength(3);
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47]);
+    const zip = await JSZip.loadAsync(
+      await Packer.toBuffer(
+        markdownToDocxDocument(
+          '[![Logo](a.png)](https://x.dk)',
+          'T',
+          new Map([['a.png', { type: 'png' as const, width: 4, height: 4, bytes: png }]])
+        )
+      )
+    );
+    const picture = (await zip.file('word/document.xml')?.async('string')) ?? '';
+    expect(picture).toMatch(/<w:hyperlink[\s\S]*<w:drawing>[\s\S]*<\/w:hyperlink>/);
+  });
 });
