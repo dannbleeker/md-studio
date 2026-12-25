@@ -196,5 +196,14 @@
     "coverageLines": 85.15,
     "eagerGzipBytes": 496715,
     "bookWords": 27591
+  },
+  {
+    "date": "2026-12-25",
+    "appLines": 22662,
+    "testLines": 21003,
+    "tests": 1653,
+    "coverageLines": 85.93,
+    "eagerGzipBytes": 499778,
+    "bookWords": 27591
   }
 ]
