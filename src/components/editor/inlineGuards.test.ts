@@ -1,10 +1,10 @@
 import { defaultValueCtx, Editor, editorViewCtx, rootCtx, serializerCtx } from '@milkdown/kit/core';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
-import { toggleMark } from '@milkdown/kit/prose/commands';
+import { setBlockType, toggleMark } from '@milkdown/kit/prose/commands';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { afterEach, describe, expect, it } from 'vitest';
-import { codeMarkGuard } from './codeMarkGuard';
+import { inlineGuards } from './inlineGuards';
 
 let editor: Editor | null = null;
 afterEach(async () => {
@@ -23,7 +23,7 @@ async function toggled(markdown: string, times = 1): Promise<string> {
     })
     .use(commonmark)
     .use(gfm)
-    .use(codeMarkGuard)
+    .use(inlineGuards)
     .create();
   return editor.action((ctx) => {
     const view = ctx.get(editorViewCtx);
@@ -51,5 +51,18 @@ describe('inline code over something that is not text', () => {
 
   it('can be turned off again', async () => {
     expect(await toggled('x ![i](a.png) y\n', 2)).toBe('x ![i](a.png) y\n');
+  });
+});
+
+describe('a paragraph of several lines made into a small heading', () => {
+  it('is written on one line', async () => {
+    expect(await toggled('one\ntwo\n', 0)).toBe('one\ntwo\n');
+    const written = editor?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      const heading = view.state.schema.nodes.heading;
+      if (heading) setBlockType(heading, { level: 3 })(view.state, view.dispatch);
+      return ctx.get(serializerCtx)(view.state.doc);
+    });
+    expect(written).toBe('### one two\n');
   });
 });

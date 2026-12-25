@@ -167,16 +167,36 @@ export const embedMarks = (marks: readonly Mark[]): Mark[] =>
   marks.filter((m) => KEPT_MARKS.has(m.type.name));
 
 /**
- * A code block takes embeds in its schema so that converting a paragraph
- * (toolbar, the "``` " shortcut) or joining one into a code block keeps them
- * instead of ProseMirror dropping every node its `text*` content refuses.
+ * A code block takes embeds, line breaks, images and the like in its schema so
+ * that converting a paragraph (toolbar, the "``` " shortcut) or joining one into
+ * a code block keeps them instead of ProseMirror dropping every node its `text*`
+ * content refuses: two lines became one word, and an image was gone.
  * `fixEmbeds` then turns them into their raw text in the same transaction
  * group, which is what code holds.
  */
 const codeBlockKeepsEmbeds = codeBlockSchema.extendSchema((prev) => (ctx) => ({
   ...prev(ctx),
-  content: `(text|${EMBED_NODE_NAME})*`,
+  content: 'inline*',
 }));
+
+/** What a node that is not text stands for in a code block: its Markdown source. */
+function sourceOf(node: PmNode): string {
+  const { alt, src, title, value, label, raw } = node.attrs;
+  switch (node.type.name) {
+    case 'hardbreak':
+      return '\n';
+    case 'html':
+      return String(value ?? '');
+    case 'footnote_reference':
+      return `[^${label}]`;
+    case 'image': {
+      const url = /[\s()]/.test(String(src)) ? `<${src}>` : src;
+      return `![${alt ?? ''}](${url}${title ? ` "${title}"` : ''})`;
+    }
+    default:
+      return String(raw ?? node.textContent);
+  }
+}
 
 /** What `fixEmbeds` puts in place of the range `from`..`to` of the textblock at `block`. */
 type Fix = { block: number; from: number; to: number; node: PmNode };
@@ -296,6 +316,11 @@ function fixEmbeds(
     if (node.isTextblock && !node.type.spec.code) {
       for (const fix of tokensFromCode(before, trs, node, pos, type)) fixes.push(fix);
       return true;
+    }
+    if (parent?.type.spec.code && node.isInline && !node.isText && node.type !== type) {
+      const text = sourceOf(node);
+      if (text) fixes.push({ block, from: pos, to: pos + node.nodeSize, node: schema.text(text) });
+      return false;
     }
     if (node.type !== type || !parent) return true;
     const code = parent.type.spec.code || node.marks.some((m) => m.type.spec.code);

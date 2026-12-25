@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Bug hunt, round 8: making a code block out of a paragraph
+
+- A paragraph of several lines turned into a code block in the visual pane had
+  its lines glued together, and its images, footnote references and HTML tags
+  were gone. The code block now holds their Markdown, on the same lines.
+- A paragraph of several lines turned into a level 3 to 6 heading was written
+  with `&#xA;` between the lines; it is now one line.
+
 ### Bug hunt, round 7: inline code over an image
 
 - Inline code applied in the visual pane over an image, a footnote reference,

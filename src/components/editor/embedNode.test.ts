@@ -488,6 +488,23 @@ describe('embeds never leave the source when a block becomes code', () => {
     expect(embedProblems(view.state.doc)).toEqual([]);
   });
 
+  it('keeps line breaks, images, HTML and footnotes too', () => {
+    const cases = [
+      ['one\ntwo\n', 'one\ntwo'],
+      ['one\\\ntwo\n', 'one\ntwo'],
+      ['x ![i](a.png "t") y\n', 'x ![i](a.png "t") y'],
+      ['![i](<a b.png>)\n', '![i](<a b.png>)'],
+      ['a <b>x</b> c\n', 'a <b>x</b> c'],
+      ['a[^1] b\n\n[^1]: n\n', 'a[^1] b'],
+    ];
+    for (const [source = '', code = ''] of cases) {
+      const view = load(source);
+      selectContent(view, 0);
+      run(createCodeBlockCommand.key);
+      expect(mdOf(view)).toContain(`\`\`\`\n${code}\n\`\`\``);
+    }
+  });
+
   it('restores the embeds with one undo', () => {
     const view = load(para);
     selectContent(view, 0);
