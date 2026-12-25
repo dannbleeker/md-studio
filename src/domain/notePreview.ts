@@ -1,4 +1,4 @@
-import { closesFence, openFence } from './fences';
+import { fenceScanner } from './fences';
 import { frontMatterEnd } from './frontMatter';
 
 /**
@@ -32,15 +32,11 @@ export function notePreview(markdown: string, maxChars = 280): NotePreview {
   const body = (end < 0 ? markdown : markdown.slice(end + 1)).slice(0, SCAN);
   let title: string | null = null;
   let text = '';
-  let fence: string | null = null;
+  const fenceLine = fenceScanner();
   for (const raw of body.split('\n')) {
     const line = raw.replace(/\r$/, '');
-    if (fence !== null) {
-      if (closesFence(line, fence)) fence = null;
-      continue;
-    }
-    fence = openFence(line);
-    if (fence !== null || line.trim() === '' || /^[ \t]*(?:[-*_]{3,}|\|.*)$/.test(line)) continue;
+    if (fenceLine(line) !== 'none') continue;
+    if (line.trim() === '' || /^[ \t]*(?:[-*_]{3,}|\|.*)$/.test(line)) continue;
     const heading = HEADING.exec(line);
     if (heading) {
       if (title === null && text === '') title = plain(heading[1] ?? '');

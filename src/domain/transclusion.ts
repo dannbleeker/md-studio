@@ -11,7 +11,7 @@
 
 import { HTML_BLOCK } from './codeRegions';
 import { unescapeMarkdownText } from './embeds';
-import { closesFence, openFence } from './fences';
+import { fenceScanner, openFence } from './fences';
 import { frontMatterEnd, frontMatterLines } from './frontMatter';
 import { findHeadings, type Heading } from './headings';
 
@@ -301,27 +301,25 @@ function analyse(markdown: string): Doc {
   const bodyStart = frontMatterLines(markdown);
   const fenceOf = new Int32Array(lines.length).fill(-1);
   const fences: Span[] = [];
-  let fence: string | null = null;
-  let open = 0;
+  const fenceLine = fenceScanner();
+  let open = -1;
   for (let i = bodyStart; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    if (fence === null) {
-      const opener = openFence(line);
-      if (opener !== null) {
-        fence = opener;
-        open = i;
-        fenceOf[i] = fences.length;
-      }
-      continue;
+    const state = fenceLine(lines[i] ?? '');
+    // A fence in a list item also ends with the item, without a closing line.
+    if (open >= 0 && (state === 'none' || state === 'open')) {
+      fences.push({ start: open, end: i - 1 });
+      open = -1;
     }
+    if (state === 'none') continue;
+    if (state === 'open') open = i;
     fenceOf[i] = fences.length;
-    if (closesFence(line, fence)) {
+    if (state === 'close') {
       fences.push({ start: open, end: i });
-      fence = null;
+      open = -1;
     }
   }
   // An unclosed fence runs to the end of the note, as CommonMark has it.
-  if (fence !== null) fences.push({ start: open, end: lines.length - 1 });
+  if (open >= 0) fences.push({ start: open, end: lines.length - 1 });
   const item = markItems(lines, bodyStart, fenceOf);
   return { lines, bodyStart, headings: findHeadings(markdown), fences, fenceOf, item, plain: [] };
 }

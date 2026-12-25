@@ -65,3 +65,35 @@ describe('keepSourceStyle and escaped brackets', () => {
     }
   });
 });
+
+describe('keepSourceStyle and paragraphs of a list item', () => {
+  it('reports a paragraph lifted out of its list item', () => {
+    expect(merge('- a\n\n  para\n', '- a\n\npara\n')).toBe('- a\n\npara\n');
+    expect(merge('* a\n\n  para\n\nend\n', '* a\n\npara\n\nend\n')).toBe('* a\n\npara\n\nend\n');
+  });
+
+  it('reports a paragraph moved from an inner item to the outer one', () => {
+    const inner = '- a\n  - b\n\n    para\n';
+    const outer = serialized('- a\n  - b\n\n  para\n');
+    expect(serialized(merge(inner, outer))).toBe(outer);
+  });
+
+  it('keeps an untouched item whose own indentation is wider than the serializer writes', () => {
+    const old = '1.  one\n\n    more\n\n__end__\n';
+    expect(merge(old, `${old}\nnew\n`)).toBe(`${old}\nnew\n`);
+    expect(merge(old, old.replace('end', 'fin'))).toBe(old.replace('end', 'fin'));
+  });
+});
+
+describe('keepSourceStyle and empty paragraphs in a quote', () => {
+  const report = (old: string, now: string) =>
+    editor.action((ctx) => keepSourceStyle(ctx, old, now));
+
+  it('does not write a <br /> into the file for an empty line in a quote', () => {
+    expect(report('> a\n', '> a\n>\n> <br />\n')).not.toContain('<br');
+  });
+
+  it('keeps a <br> paragraph the user wrote in a quote that is edited', () => {
+    expect(report('> a\n>\n> <br>\n>\n> b\n', '> a\n>\n> <br />\n>\n> bc\n')).toContain('<br');
+  });
+});

@@ -197,3 +197,12 @@ describe('splitBlocks: headings and rules end the run they close', () => {
     expect(time(40_000)).toBeLessThan(small * 10);
   });
 });
+
+it('splitBlocks reads on after a list item that opens with a fence', () => {
+  const md = '- ```\n  a\n\n  b\n  ```\n\none\n\ntwo\n';
+  expect(splitBlocks(md).map(({ start, end }) => md.slice(start, end))).toEqual([
+    '- ```\n  a\n\n  b\n  ```',
+    'one',
+    'two',
+  ]);
+});

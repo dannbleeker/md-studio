@@ -506,7 +506,7 @@ export function outsideCode<T extends { start: number }>(
 }
 
 /** Whether `pos` lies in one of `ranges` (sorted, disjoint, as `codeRanges` returns them). */
-export function inCode(ranges: readonly CodeRange[], pos: number): boolean {
+export function inCode(ranges: readonly { start: number; end: number }[], pos: number): boolean {
   let lo = 0;
   let hi = ranges.length;
   while (lo < hi) {

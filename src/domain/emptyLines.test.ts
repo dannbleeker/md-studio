@@ -13,6 +13,45 @@ describe('dropEmptyLineMarkers', () => {
     expect(dropEmptyLineMarkers('1. <br />\n   * c\n')).toBe('1.\n   * c\n');
   });
 
+  it('puts what follows an empty first line back beside the list marker', () => {
+    expect(dropEmptyLineMarkers('- <br />\n\n  ```\n  <br />\n  ```\n\nb\n')).toBe(
+      '- ```\n  <br />\n  ```\n\nb\n'
+    );
+    expect(dropEmptyLineMarkers('1. <br />\n\n   <br />\n\n   two\n')).toBe('1. two\n');
+    expect(dropEmptyLineMarkers('- <br />\n\n  - <br />\n\n    x\n')).toBe('- - x\n');
+    expect(dropEmptyLineMarkers('- - <br />\n')).toBe('- -\n');
+    expect(dropEmptyLineMarkers('* <br />\n\n  ***\n')).toBe('*\n  ***\n');
+    // The next paragraph is not part of the item.
+    expect(dropEmptyLineMarkers('- <br />\n\nnext\n')).toBe('-\n\nnext\n');
+  });
+
+  it('does not make a heading of the text above an empty nested item', () => {
+    expect(dropEmptyLineMarkers('- a\n  - <br />\n  - b\n')).toBe('- a\n\n  -\n  - b\n');
+  });
+
+  it('drops the markers in a quote, but not in code there', () => {
+    expect(dropEmptyLineMarkers('> <br />\n\na\n')).toBe('>\n\na\n');
+    expect(dropEmptyLineMarkers('> a\n>\n> <br />\n>\n> b\n')).toBe('> a\n>\n> b\n');
+    expect(dropEmptyLineMarkers('> > - <br />\n> >\n> >   x\n')).toBe('> > - x\n');
+    const code = '> ```\n> <br />\n> ```\n\n```\n> <br />\n```\n';
+    expect(dropEmptyLineMarkers(code)).toBe(code);
+    expect(dropEmptyLineMarkers('> <br />\n', undefined, 0)).toBe('> <br />\n');
+  });
+
+  it('drops the markers after a list item that opens with a code block', () => {
+    expect(dropEmptyLineMarkers('- ```\n  x\n  ```\n\n<br />\n\nb\n')).toBe(
+      '- ```\n  x\n  ```\n\nb\n'
+    );
+  });
+
+  it('drops a marker at the end of a list item', () => {
+    expect(dropEmptyLineMarkers('- a\n\n  <br />\n- b\n')).toBe('- a\n\n- b\n');
+  });
+
+  it('keeps a <br> the user wrote at the start of a list item', () => {
+    expect(dropEmptyLineMarkers('* <br>\n  text\n')).toBe('* <br>\n  text\n');
+  });
+
   it('keeps <br /> the user wrote inside text or code', () => {
     expect(dropEmptyLineMarkers('line<br />\nnext\n')).toBe('line<br />\nnext\n');
     expect(dropEmptyLineMarkers('```html\n\n<br />\n\n```\n')).toBe('```html\n\n<br />\n\n```\n');

@@ -49,3 +49,7 @@ describe('notePreview', () => {
     expect(notePreview('~~~\n```\ncode\n~~~\n\nText.\n').text).toBe('Text.');
   });
 });
+
+it('shows the text after a list item that opens with a code block', () => {
+  expect(notePreview('- ```\n  x\n  ```\n\ntext\n').text).toBe('text');
+});

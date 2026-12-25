@@ -8,6 +8,7 @@
  */
 
 import { codeRanges, inCode } from './codeRegions';
+import { escapedAt } from './escapes';
 
 const DEFINITION = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]?(.*)$/;
 const CONTINUATION = /^(?: {4}|\t)/;
@@ -39,12 +40,6 @@ function replaceReferences(
     }
   }
   return out + text.slice(from);
-}
-
-function escapedAt(text: string, at: number): boolean {
-  let n = 0;
-  while (at - n - 1 >= 0 && text[at - n - 1] === '\\') n++;
-  return n % 2 === 1;
 }
 
 export function inlineFootnotes(markdown: string): string {

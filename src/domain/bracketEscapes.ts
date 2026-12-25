@@ -1,4 +1,5 @@
 import { codeRanges, inCode } from './codeRegions';
+import { findMath } from './math';
 
 /**
  * Milkdown serializes through remark (`mdast-util-to-markdown`), which
@@ -13,7 +14,7 @@ import { codeRanges, inCode } from './codeRegions';
  * syntactic first pass only: keepSourceStyle drops them block by block and
  * keeps a block's change only when Milkdown parses it to the same document.
  *
- * A `\[` stays when it is in code, escaped itself, after `!`, inside an open
+ * A `\[` stays when it is in code or a formula, escaped itself, after `!`, inside an open
  * bracket, unclosed on its line, closed by a `]` followed by `(`, `[` or `:`,
  * a footnote (`^`), a label any definition names, or a task marker (` `, `x`
  * or `X`) at the start of a list item.
@@ -51,6 +52,8 @@ export function safeBracketUnescapes(md: string, alsoDefinedIn = ''): number[] {
   const labels = definedLabels(md);
   if (alsoDefinedIn) for (const label of definedLabels(alsoDefinedIn)) labels.add(label);
   const code = codeRanges(md);
+  // A formula is written back as it stands, whatever its brackets look like.
+  const math = findMath(md);
   const found: number[] = [];
   let lineStart = 0;
   let depth = 0;
@@ -63,7 +66,7 @@ export function safeBracketUnescapes(md: string, alsoDefinedIn = ''): number[] {
       i++;
       continue;
     }
-    if (inCode(code, i)) {
+    if (inCode(code, i) || inCode(math, i)) {
       i++;
       continue;
     }

@@ -1,4 +1,4 @@
-import { closesFence, openFence } from './fences';
+import { codeRanges, inCode } from './codeRegions';
 import { frontMatterLines } from './frontMatter';
 import { splitBlocks } from './preserveBlocks';
 
@@ -14,7 +14,12 @@ import { splitBlocks } from './preserveBlocks';
  */
 // One blank run on each side of the slash's group: two adjacent ones are quadratic to reject.
 const MARKER = /^<br\s*(?:\/\s*)?>$/i;
-const LIST_ITEM_MARKER = /^(\s*(?:[-*+]|\d{1,9}[.)]))[ \t]+<br\s*(?:\/\s*)?>[ \t]*$/i;
+// An item can open with a nested one on the same line: `- - <br />`. Only the serializer's own
+// spelling counts: a `<br>` here is text of the user's (a paragraph of its own became `<br />`).
+const LIST_ITEM_MARKER =
+  /^(\s*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+(?:[-*+]|\d{1,9}[.)]))*)[ \t]+<br \/>[ \t]*$/;
+/** Quotes nested deeper keep their markers: each level reads its lines again. */
+const MAX_QUOTES = 20;
 
 /** Start offsets of the blocks that are nothing but a marker. */
 function markerBlocks(markdown: string): Set<number> {
@@ -29,7 +34,9 @@ const MAX_MARKER = 200;
 
 export function dropEmptyLineMarkers(
   markdown: string,
-  keep: ReadonlySet<number> = new Set()
+  keep: ReadonlySet<number> = new Set(),
+  /** How many levels of quotes to look into. */
+  quotes = MAX_QUOTES
 ): string {
   if (!/<br/i.test(markdown)) return markdown;
   const markers = markerBlocks(markdown);
@@ -37,26 +44,30 @@ export function dropEmptyLineMarkers(
   // Front matter is metadata, not paragraphs: kept as written.
   const front = frontMatterLines(markdown);
   const out: string[] = [];
-  let fence: string | null = null;
+  const bodyStart = lines.slice(0, front).reduce((n, line) => n + line.length + 1, 0);
+  const code = codeRanges(markdown, bodyStart).filter((range) => range.block);
   let pos = 0;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
     const start = pos;
     pos += line.length + 1;
-    if (i < front) {
+    if (i < front || inCode(code, start)) {
       out.push(line);
       continue;
     }
-    if (fence) {
-      if (closesFence(line, fence)) fence = null;
-      out.push(line);
+    if (quotes > 0 && line.startsWith('>')) {
+      // The serializer starts every line of a quote with `>`: what is behind it is read the same way.
+      let next = i + 1;
+      while (lines[next]?.startsWith('>')) pos += (lines[next++]?.length ?? 0) + 1;
+      const inner = lines.slice(i, next).map((l) => l.replace(/^> ?/, ''));
+      const cleaned = dropEmptyLineMarkers(inner.join('\n'), undefined, quotes - 1);
+      for (const l of cleaned.split('\n')) out.push(l === '' ? '>' : `> ${l}`);
+      i = next - 1;
       continue;
     }
-    fence = openFence(line);
-    if (fence) {
-      out.push(line);
+    // Behind the text of a list item that goes on to its next item, with no blank line between.
+    if (LAST_IN_ITEM.test(line) && out.at(-1)?.trim() === '' && LIST_LINE.test(lines[i + 1] ?? ''))
       continue;
-    }
     // A marker that is a whole paragraph: drop it and one blank line around it.
     if (markers.has(start) && !keep.has(start)) {
       const after = lines[i + 1];
@@ -66,9 +77,54 @@ export function dropEmptyLineMarkers(
       }
       continue;
     }
-    out.push(line.replace(LIST_ITEM_MARKER, '$1'));
+    const item = LIST_ITEM_MARKER.exec(line)?.[1];
+    if (item === undefined) {
+      out.push(line);
+      continue;
+    }
+    // What follows in the same item takes the marker's place. Left behind a blank line it would
+    // no longer belong to the item: Markdown gives an item that starts empty none of it.
+    const column = item.length + 1;
+    let next = i + 1;
+    let nextPos = pos;
+    while (
+      next < lines.length &&
+      (lines[next]?.trim() === '' || (markers.has(nextPos) && !keep.has(nextPos)))
+    )
+      nextPos += (lines[next++]?.length ?? 0) + 1;
+    const content = lines[next] ?? '';
+    const blanksBetween = next > i + 1;
+    if (blanksBetween && content.length > column && content.slice(0, column).trim() === '') {
+      const joined = `${item} ${content.slice(column)}`;
+      if (RULE.test(joined)) {
+        // `* ***` would be a rule, not an item holding one: that content goes on the next line.
+        out.push(item);
+      } else {
+        // Read again in the next round, as long as before: it may be code or a nested item.
+        lines[next] = joined;
+      }
+      i = next - 1;
+      pos = nextPos;
+      continue;
+    }
+    // Right under the text of the item it is nested in, a bare marker would be read as part of
+    // that text, and `-` as the underline of a heading.
+    if (underText(out.at(-1), item)) out.push('');
+    out.push(item);
   }
   return out.join('\n');
+}
+
+const LAST_IN_ITEM = /^[ \t]+<br \/>$/;
+const LIST_LINE = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
+const RULE = /^\s*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const MARKERS = /^\s*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*/;
+
+/** Whether `line` is text the list item `item` (its indentation and marker) is nested under. */
+function underText(line: string | undefined, item: string): boolean {
+  if (line === undefined || line.trim() === '') return false;
+  const column = MARKERS.exec(line)?.[0].length ?? 0;
+  return column < line.length && item.length - item.trimStart().length >= column && column > 0;
 }
 
 /** The blocks that are not markers, and the markers standing before each (and after the last). */

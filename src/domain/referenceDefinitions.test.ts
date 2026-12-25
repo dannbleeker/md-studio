@@ -14,6 +14,12 @@ describe('reference definitions', () => {
     expect(hasReferenceDefinition('a [link](u) and [ref] here')).toBe(false);
   });
 
+  it('recognises definitions in a quote or a list item, which count for the whole document', () => {
+    for (const md of ['> [id]: u', '- [id]: u', 'a\n\n> 1. [id]: u'])
+      expect(hasReferenceDefinition(md)).toBe(true);
+    expect(hasReferenceDefinition('> see [id]')).toBe(false);
+  });
+
   it('counts footnotes as acting at a distance too', () => {
     expect(actsAtDistance('see[^1]')).toBe(true);
     expect(actsAtDistance('[id]: u')).toBe(true);

@@ -14,7 +14,7 @@
  * two blocks are "the same" exactly when they mean the same thing.
  */
 
-import { closesFence, openFence } from './fences';
+import { fenceScanner } from './fences';
 import { frontMatterEnd } from './frontMatter';
 
 export type BlockRange = { start: number; end: number };
@@ -35,6 +35,10 @@ export type PreserveResult = {
 
 const noneKept = () => null;
 
+const indentOf = (block: string): string => /^[ \t]*/.exec(block)?.[0] ?? '';
+/** How far back `contextStart` looks for the block an indented one hangs on. */
+const MAX_CONTEXT = 20;
+
 export function preserveUnchangedBlocks(
   oldMd: string,
   newMd: string,
@@ -46,7 +50,32 @@ export function preserveUnchangedBlocks(
   const newBlocks = blocksOf(newMd);
   const oldText = (i: number) => oldMd.slice(oldBlocks[i]!.start, oldBlocks[i]!.end);
   const newText = (i: number) => newMd.slice(newBlocks[i]!.start, newBlocks[i]!.end);
-  const same = (o: number, n: number) => norm(oldText(o)) === norm(newText(n));
+  /**
+   * How many blocks before old block `o` and new block `n` the nearest pair without indentation
+   * stands (0 when they have none themselves), or -1 when there is no such pair. What an
+   * indented block means depends on the list item it hangs on, which is there or after it.
+   */
+  const contextStart = (o: number, n: number): number => {
+    for (let k = 0; k <= MAX_CONTEXT; k++) {
+      if (indentOf(oldText(o - k)) === '' && indentOf(newText(n - k)) === '') return k;
+      if (o === k || n === k) return o === n ? k : -1;
+    }
+    return -1;
+  };
+  /**
+   * Blocks indented alike are compared on their own. Where the indentation differs, the block may
+   * have left its list item (a paragraph lifted out reads the same by itself), or the two styles
+   * indent the same item differently: only the text from the item on tells.
+   */
+  const same = (o: number, n: number): boolean => {
+    if (indentOf(oldText(o)) === indentOf(newText(n))) return norm(oldText(o)) === norm(newText(n));
+    const k = contextStart(o, n);
+    if (k < 0) return false;
+    return (
+      norm(oldMd.slice(oldBlocks[o - k]!.start, oldBlocks[o]!.end)) ===
+      norm(newMd.slice(newBlocks[n - k]!.start, newBlocks[n]!.end))
+    );
+  };
 
   const oldN = oldBlocks.length;
   const newN = newBlocks.length;
@@ -83,6 +112,8 @@ export function preserveUnchangedBlocks(
   out += tail;
 
   const firstSuffix = oldBlocks[oldN - s];
+  // The block before the rewritten part, from the start of the list item it belongs to.
+  const before = p > 0 ? p - 1 - Math.max(0, contextStart(p - 1, p - 1)) : 0;
   const kept = (i: number): BlockRange | null => {
     const block = oldBlocks[i];
     if (!block) return null;
@@ -96,11 +127,11 @@ export function preserveUnchangedBlocks(
     kept,
     check: {
       text: {
-        start: p > 0 ? oldBlocks[p - 1]!.start : 0,
+        start: p > 0 ? oldBlocks[before]!.start : 0,
         end: s > 0 && firstSuffix ? tailStart + (firstSuffix.end - firstSuffix.start) : out.length,
       },
       newMd: {
-        start: p > 0 ? newBlocks[p - 1]!.start : 0,
+        start: p > 0 ? newBlocks[before]!.start : 0,
         end: s > 0 ? newBlocks[newN - s]!.end : newMd.length,
       },
     },
@@ -153,7 +184,7 @@ export function splitBlocks(md: string): BlockRange[] {
   const out: BlockRange[] = [];
   let start = -1;
   let end = 0;
-  let fence: string | null = null;
+  const fenceLine = fenceScanner();
   let html: RegExp | null = null;
   const front = frontMatterEnd(md);
   if (front >= 0) out.push({ start: 0, end: front });
@@ -177,8 +208,8 @@ export function splitBlocks(md: string): BlockRange[] {
   for (const [i, line] of lines.entries()) {
     const lineEnd = pos + line.length;
     const blank = line.trim() === '';
-    if (fence) {
-      if (closesFence(line, fence)) fence = null;
+    const fence = html ? 'none' : fenceLine(line);
+    if (fence === 'in' || fence === 'close') {
       end = lineEnd;
     } else if (html) {
       if (html.test(line)) html = null;
@@ -202,9 +233,7 @@ export function splitBlocks(md: string): BlockRange[] {
         code = CODE_INDENT.test(line);
       } else if (!CODE_INDENT.test(line)) code = false;
       end = lineEnd;
-      const open = openFence(line);
-      if (open) fence = open;
-      else html = openHtmlBlock(line);
+      if (fence === 'none') html = openHtmlBlock(line);
     }
     pos = lineEnd + 1;
   }

@@ -79,4 +79,9 @@ describe('safe bracket unescapes', () => {
     }
     expect(large / small).toBeLessThan(3);
   });
+
+  it('leaves the brackets of a formula alone, blank lines and all', () => {
+    expect(safeBracketUnescapes('$$\na\n\n\\[esc] t\n$$\n')).toEqual([]);
+    expect(safeBracketUnescapes('$\\[x]y$ and \\[esc] t\n')).toEqual([12]);
+  });
 });

@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Bug hunt, round 5: list items and code beside a list marker
+
+Found by simulating tens of thousands of random visual edits and comparing the
+file with what the pane shows.
+
+- A paragraph lifted out of its list item in the visual pane never reached the
+  Markdown: the file kept it in the item (`preserveBlocks`).
+- A list item whose first line is empty lost the rest of its content to the
+  outside of the list, because Markdown gives an item that starts with a blank
+  line none of what follows. The content now moves up beside the marker. An
+  empty item nested under text no longer turns that text into a heading.
+- A code block that opens on the line of its list marker (`` - ```js ``) had its
+  closing fence taken for an opening one, so the rest of the document counted as
+  code: a visual edit rewrote the formatting of everything after it, block ids
+  after it were not found in embeds, and link previews stopped there. One
+  `fenceScanner` in `domain/fences.ts` now serves all three.
+- `<br />` markers for empty paragraphs no longer end up in the file from
+  quotes, after such a code block, or at the end of a list item, and a `<br>`
+  the user wrote at the start of a list item is kept.
+- A document that opens with `---` and never closes it showed its lists and
+  quotes as plain text in the visual pane.
+- Reference definitions inside a quote or a list item now count everywhere, so
+  a link that uses one updates at once.
+- Backslashes inside formulas are left alone when bracket escapes are tidied.
+
 - **Bug hunt, round 4.** Replace in the visual pane took `$` in the new text
   as a group: replacing `price` with `US$100` wrote `US00`. It is literal now
   unless the search is a regular expression, as in the text pane. A search

@@ -17,6 +17,7 @@ import { parseWithMath } from './mathNode';
  */
 const normCache = new Map<string, string>();
 const MAX_CACHE = 4000;
+const QUOTED_BREAK = /^[ \t]*>.*<br/im;
 
 /**
  * Applies `preserveUnchangedBlocks` with Milkdown's parser/serializer, so a
@@ -27,7 +28,9 @@ const MAX_CACHE = 4000;
  * where the user's own source has a `<br>` paragraph.
  */
 export function keepSourceStyle(ctx: Ctx, oldMd: string, serialized: string): string {
-  let newMd = dropEmptyLineMarkers(serialized);
+  // Markers in a quote cannot be told from a `<br>` the user wrote there, so then all of them stay.
+  const quotes = QUOTED_BREAK.test(oldMd) ? 0 : undefined;
+  let newMd = dropEmptyLineMarkers(serialized, undefined, quotes);
   try {
     const parse = parseWithMath(ctx.get(parserCtx));
     const serialize = ctx.get(serializerCtx);
@@ -56,7 +59,7 @@ export function keepSourceStyle(ctx: Ctx, oldMd: string, serialized: string): st
     };
     if (newMd !== serialized) {
       const own = ownMarkers(oldMd, serialized, (a, b) => norm(a) === norm(b));
-      if (own.size > 0) newMd = dropEmptyLineMarkers(serialized, own);
+      if (own.size > 0) newMd = dropEmptyLineMarkers(serialized, own, quotes);
     }
     // Remark escapes every `[` in text, so an edited `[TODO] call` would come
     // back as `\[TODO] call`. Each block the serializer wrote (never one the

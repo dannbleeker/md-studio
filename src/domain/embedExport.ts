@@ -11,6 +11,7 @@
 import { codeRanges, inCode } from './codeRegions';
 import { findMarkdownImages, isLocalTarget, type MarkdownImageRef } from './embedLinks';
 import { type EmbedKind, findWikiRefs, splitLinkTarget, type WikiRef } from './embeds';
+import { escapedAt } from './escapes';
 import { inlineFootnotes } from './footnotes';
 import { frontMatterEnd } from './frontMatter';
 import { isWebImage } from './imagePaths';
@@ -376,12 +377,6 @@ function webImage(ref: WikiRef): string {
 const REF_DEFINITION =
   /^ {0,3}\[([^\]\n^][^\]\n]*)\]:[ \t]*(<[^>\n]*>|\S+)(?:[ \t]+("[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/;
 const REF_USE = /(!?)\[((?:[^[\]\\]|\\.)*)\](?:\[((?:[^[\]\\]|\\.)*)\])?/g;
-/** Whether the character at `at` is escaped by an odd number of backslashes before it. */
-function escapedAt(text: string, at: number): boolean {
-  let n = 0;
-  while (at - n - 1 >= 0 && text[at - n - 1] === '\\') n++;
-  return n % 2 === 1;
-}
 const refLabel = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
