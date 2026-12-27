@@ -1,6 +1,6 @@
 {
-  "mutationScore": 75.31,
-  "mutants": 7489,
+  "mutationScore": 75.87,
+  "mutants": 8114,
   "scope": "src/domain",
-  "generatedAt": "2026-12-20T10:23:42.779Z"
+  "generatedAt": "2026-12-27T11:27:00.174Z"
 }
