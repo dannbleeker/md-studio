@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25",
+  "generatedAt": "2026-12-28",
   "version": "0.1.0",
   "code": [
     {
@@ -36,8 +36,8 @@
   "tests": {
     "files": 132,
     "total": 1653,
-    "passed": 1653,
-    "failed": 0,
+    "passed": 1649,
+    "failed": 4,
     "e2eSpecs": 17
   },
   "coverage": {
@@ -214,9 +214,9 @@
     "words": 27591
   },
   "git": {
-    "commits": 244,
+    "commits": 247,
     "firstCommit": "2026-10-02",
-    "lastCommit": "2026-12-25",
-    "activeDays": 33
+    "lastCommit": "2026-12-27",
+    "activeDays": 34
   }
 }
